@@ -280,7 +280,7 @@ async function main() {
   );
   say();
   say(
-    `**Max cost (fixed, includes 2% pm-AMM fee): $${rawToUsdc(plan.maxCostRaw)}**. Payout if all five pay: $${rawToUsdc(plan.maxPayoutRaw)}. Protection starts near $${plan.attachment.toFixed(2)}, tops out near $${plan.coveredTo.toFixed(2)}. Break-even strike: ${plan.breakEven ?? "none inside ladder"}.`,
+    `**Max cost (fixed, includes 2% pm-AMM fee): $${rawToUsdc(plan.maxCostRaw)}**. Payout if every ticket pays: $${rawToUsdc(plan.maxPayoutRaw)}. Protection starts near $${plan.attachment.toFixed(2)}, tops out near $${plan.coveredTo.toFixed(2)}. Break-even strike: ${plan.breakEven ?? "none inside ladder"}.`,
   );
   for (const w of plan.warnings) say(`- ${w}`);
 
@@ -387,10 +387,24 @@ async function main() {
     say(`- ${t.strike}: claimed $${rawToUsdc(bal)} ${link("claim", sig)}`);
   }
   const traderEnd = await usdcOf(conn, trader.publicKey);
+  const paidOut = traderEnd - traderUsdcAfterBuy;
+  // Hedge effectiveness: what the price move did to the exposure vs what the hedge returned.
+  const firstSettlement = await fetchSettlement(conn, new PublicKey(plan.tickets[0]!.marketId));
+  const refPrice = firstSettlement
+    ? Number((firstSettlement.priceAE6 + firstSettlement.priceBE6) / 2n) / 1e6
+    : spot;
+  const exposureExtraCost = exposure.underlyingUnits * (refPrice - spot);
+  const hedgeNet = Number(paidOut - premium) / 1e6;
   say();
-  say(`### Result`);
+  say(`### Result: hedge effectiveness`);
   say(
-    `Premium paid $${rawToUsdc(premium)}; paid out $${rawToUsdc(traderEnd - traderUsdcAfterBuy)}; net on the hedge $${rawToUsdc(traderEnd - traderUsdcStart > 0n ? traderEnd - traderUsdcStart : 0n)}${traderEnd < traderUsdcStart ? ` (loss of $${rawToUsdc(traderUsdcStart - traderEnd)}, which can never exceed the premium)` : " (gain)"}.`,
+    `Price at quote time $${spot.toFixed(2)}; settlement reference price $${refPrice.toFixed(2)} (average of the two attested sources). ` +
+      `Unhedged, ${exposure.underlyingUnits.toFixed(4)} oz would have ${exposureExtraCost >= 0 ? `cost $${exposureExtraCost.toFixed(2)} more` : `cost $${(-exposureExtraCost).toFixed(2)} less`}.`,
+  );
+  say(
+    `Hedge: premium $${rawToUsdc(premium)}, paid out $${rawToUsdc(paidOut)}, so the tickets netted ${hedgeNet >= 0 ? "+" : "-"}$${Math.abs(hedgeNet).toFixed(2)}. ` +
+      `Total effect of the price move after the hedge: ${-exposureExtraCost + hedgeNet >= 0 ? "+" : "-"}$${Math.abs(-exposureExtraCost + hedgeNet).toFixed(2)} versus ${-exposureExtraCost >= 0 ? "+" : "-"}$${Math.abs(exposureExtraCost).toFixed(2)} unhedged. ` +
+      `The most the hedge could ever have cost was the premium, $${rawToUsdc(premium)}.`,
   );
   say(
     `Final spot $${(await phoenix.markPrice("GOLD")).value} (Phoenix mark, ${new Date().toISOString()}).`,

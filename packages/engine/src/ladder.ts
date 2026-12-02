@@ -42,7 +42,7 @@ export interface LadderRequest {
   /** Extra cushion below the quoted token amount, in bps. */
   slippageBps: number;
   /**
-   * Skip rungs whose ticket has less than this chance of paying (default 3%).
+   * Skip rungs whose ticket has less than this chance of paying (default 5%).
    * pm-AMM cannot sell meaningful size out of very one-sided pools.
    */
   minChance?: number;
@@ -184,7 +184,7 @@ const sumCost = (t: Ticket[]) => t.reduce((a, x) => a + x.costRaw, 0n);
 export function solveLadder(req: LadderRequest): LadderPlan {
   if (!(req.units > 0)) throw new LadderError("Nothing to protect: exposure is zero.");
   if (req.maxRungs < 1) throw new LadderError("Need at least one rung.");
-  const minChance = req.minChance ?? 0.03;
+  const minChance = req.minChance ?? 0.05;
   const usable = req.rungs.filter(
     (r) => (req.protect === "rise" ? r.yesPrice : 1 - r.yesPrice) >= minChance,
   );
