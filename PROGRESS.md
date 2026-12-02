@@ -191,12 +191,12 @@ Two Bash tool calls were refused by the harness's removal-safety parser even tho
 
 Wallets (public keys; secrets are in `~/.ballastline/keys` in WSL, never in the repo):
 
-| Role | Public key | Used in CI |
-| --- | --- | --- |
-| deployer (settler upgrade authority) | `6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo` | NO, never |
-| factory (compiled-in market creator) | `5TcWbm5YGY7sB1hCuuswUhjKkG5Gxag3ERuxwBKoY1Gd` | yes: `FACTORY_KEY` |
-| liquidity (seeds ladders) | `7rCkU1PMPBqVppenFBChYyxBd7JDZciPqZyQtvhNskwY` | yes: `LIQUIDITY_KEY` |
-| settle-bot (proposer, bonds) | `4ysGrDST5oF9JFLmVD3GUCAGWj3VYsMTLag5wkkfpAeu` | yes: `SETTLE_BOT_KEY` |
-| demo trader | `APHjbHcvNgMkh8m5p1drDDVoxeAobZ9RzTdpcH6ZdtyH` | no |
+| Role                                 | Public key                                     | Used in CI            |
+| ------------------------------------ | ---------------------------------------------- | --------------------- |
+| deployer (settler upgrade authority) | `6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo` | NO, never             |
+| factory (compiled-in market creator) | `5TcWbm5YGY7sB1hCuuswUhjKkG5Gxag3ERuxwBKoY1Gd` | yes: `FACTORY_KEY`    |
+| liquidity (seeds ladders)            | `7rCkU1PMPBqVppenFBChYyxBd7JDZciPqZyQtvhNskwY` | yes: `LIQUIDITY_KEY`  |
+| settle-bot (proposer, bonds)         | `4ysGrDST5oF9JFLmVD3GUCAGWj3VYsMTLag5wkkfpAeu` | yes: `SETTLE_BOT_KEY` |
+| demo trader                          | `APHjbHcvNgMkh8m5p1drDDVoxeAobZ9RzTdpcH6ZdtyH` | no                    |
 
 Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-only sources, shown as the weaker pair).
