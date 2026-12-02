@@ -501,8 +501,8 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
         <h2>Protection bought</h2>
         <Notice tone="success">
           You paid <strong>{fmtRawUsd(result.premiumPaidRaw)}</strong> (the most you can lose on
-          this hedge was {fmtRawUsd(need)}). Your tickets stay in your wallet until the market ends
-          at {fmtDateTime(hp.group.expiryTs)}.
+          this hedge was {fmtRawUsd(result.quotedMaxRaw)}). Your tickets stay in your wallet until
+          the market ends at {fmtDateTime(result.expiryTs)}.
         </Notice>
         <ul>
           {result.signatures.map((s) => (

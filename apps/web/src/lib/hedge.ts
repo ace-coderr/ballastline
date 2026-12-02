@@ -176,6 +176,10 @@ export interface SigningWallet {
 export interface PurchaseResult {
   signatures: string[];
   premiumPaidRaw: bigint;
+  /** The maximum cost that was quoted when the purchase started (frozen, not re-priced). */
+  quotedMaxRaw: bigint;
+  /** When the tickets end, so the receipt does not depend on the live plan on screen. */
+  expiryTs: number;
 }
 
 export async function usdcBalanceOf(conn: Connection, owner: PublicKey): Promise<bigint> {
@@ -248,7 +252,12 @@ export async function purchaseHedge(
     signatures.push(sig);
   }
   const after = await usdcBalanceOf(conn, buyer);
-  return { signatures, premiumPaidRaw: before - after };
+  return {
+    signatures,
+    premiumPaidRaw: before - after,
+    quotedMaxRaw: hp.plan.maxCostRaw,
+    expiryTs: hp.group.expiryTs,
+  };
 }
 
 export { CONFIG };

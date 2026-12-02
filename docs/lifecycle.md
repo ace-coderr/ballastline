@@ -114,3 +114,16 @@ Resolvers `HENMLAKVCWCKkPRj23q5p5e6CSW3WAAKUfP26XxgF7xz` and `FCat8wAt8i3UDhKy7H
 | disputer | wrong, slashed     | $61.571854 | $60.571854 | -$1    |
 
 Conservation: proposer + disputer total changed by +$0; the bond vault is empty after the decision.
+
+## Hedge Builder bought in the browser (2026-12-02)
+
+First purchase made through the web app itself (not a script), with the in-browser Devnet Test Wallet `8WGz2tEpRXWq6aL6GtZ3iZXPPNA5gNKYQRKe9vYHn4Nr`, on the live SOL ladder that expires 2026-12-03T00:47:23Z.
+
+- Exposure entered: 100 SOL, protect against a fall, cover 100%. Priced by simulating the real swaps on chain.
+- Quoted maximum cost $98.66. Premium actually paid **$98.66** (mock USDC 1000 -> 901.336274). Three NO tickets in the wallet afterwards (49.82, 49.86, 49.91 tokens), each worth about $49.9 if the price ends below its strike.
+- Packed into 2 v0 transactions, approved in one wallet interaction:
+  - [buy 1](https://explorer.solana.com/tx/5y91WFrsrCKfEi3FxwTydga5WqYGhZYH1KJHXhmjUMcL8iCd1yrZk91kejut8a5nTKdycjk2N4xGhRMLPpucvQYF?cluster=devnet)
+  - [buy 2](https://explorer.solana.com/tx/21LNiaVps867Tf4ZMQy3GHLFCZox4bC9fYiF5NWdFzy9nqXxmAH7kMpqfuit67cXrWapnN1HnDSPw169F3XG3ZcU?cluster=devnet)
+- The wallet got its devnet SOL from the deployer ([tx](https://explorer.solana.com/tx/2DiBtUzLrz3tXxtwrjoGAEbLSZuSaVydwcvAjqX6hfnUP9yGN2PmsiZwqURZzV4521hhGpE1djyPnAmrjcFzX2Ya?cluster=devnet)) and its mock USDC from the app's "Get 1,000 mock USDC" button (pm-AMM faucet).
+- Not yet tested with a Phantom or Solflare extension (none installed on the test machine). Those use the same wallet-adapter signing calls.
+- Pricing note: at $20 of liquidity per strike a 100 SOL hedge is thin, so each ticket costs about 62-71% of its payout against market chances of 12-51%. The page warns about this ("thin markets"). A smaller size prices closer to the quoted chances.

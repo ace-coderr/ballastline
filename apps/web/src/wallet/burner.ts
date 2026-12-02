@@ -61,10 +61,11 @@ export class TestWalletAdapter extends BaseSignerWalletAdapter {
   }
 
   async connect(): Promise<void> {
-    if (this.keypair || this.isConnecting) return;
+    if (this.isConnecting) return;
     this.isConnecting = true;
     try {
-      this.keypair = loadOrCreate();
+      this.keypair ??= loadOrCreate();
+      // Always announce: the wallet provider may attach its listener after our first call.
       this.emit("connect", this.keypair.publicKey);
     } catch (e) {
       throw new WalletConnectionError(e instanceof Error ? e.message : String(e), e);
