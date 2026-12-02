@@ -5,7 +5,7 @@ Last updated: 2026-12-02
 ## Task track
 
 - [x] 0. Preflight (partially complete; open items listed below)
-- [ ] 1. Repo scaffold + CI + git hygiene
+- [x] 1. Repo scaffold + CI + git hygiene (local only; GitHub remote not created yet. `settle.yml` and `factory.yml` are added in Step 3 together with the scripts they call, so no scheduled run points at missing code.)
 - [ ] 2. On-chain: Ballastline Settler (Anchor)
 - [ ] 3. Market factory + settlement automation
 - [ ] 4. Core engine
