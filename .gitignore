@@ -1,0 +1,26 @@
+# dependencies and build output
+node_modules/
+dist/
+.vite/
+.vercel/
+coverage/
+target/
+.anchor/
+test-ledger/
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.keypair.json
+*-keypair.json
+id.json
+keypairs/
+secrets/
+
+# editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
