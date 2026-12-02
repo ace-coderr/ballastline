@@ -1,0 +1,15 @@
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+settler = "11111111111111111111111111111111"
+
+[programs.devnet]
+settler = "11111111111111111111111111111111"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.ballastline/keys/deployer.json"

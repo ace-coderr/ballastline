@@ -1,0 +1,30 @@
+[package]
+name = "settler"
+version = "0.1.0"
+description = "Bonded, dispute-windowed settlement for pm-AMM markets"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "settler"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ixs = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "0.31.1"
+anchor-spl = "0.31.1"
+
+[dev-dependencies]
+litesvm = "0.6"
+litesvm-token = "0.6"
+solana-sdk = "2"
