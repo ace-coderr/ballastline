@@ -1,5 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/**
+ * Public devnet RPC rate-limits bursts, and its 429 replies carry no CORS headers, so the
+ * browser reports them as "Failed to fetch". Retry those a couple of times with a short pause.
+ */
+async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  let lastError: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      lastError = e;
+      const msg = e instanceof Error ? e.message : String(e);
+      if (!/fetch|429|network|timeout|too many/i.test(msg) || i === attempts - 1) break;
+      await new Promise((r) => setTimeout(r, 1200 * (i + 1)));
+    }
+  }
+  throw lastError;
+}
+
 export interface Async<T> {
   data: T | undefined;
   error: string | undefined;
@@ -18,7 +37,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): Async<T> {
   useEffect(() => {
     const id = ++latest.current;
     setLoading(true);
-    fn()
+    withRetry(fn)
       .then((d) => {
         if (id !== latest.current) return;
         setData(d);
