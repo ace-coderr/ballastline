@@ -181,14 +181,8 @@ export interface MarketRulesView {
 
 const only = (o: object): string => Object.keys(o)[0] ?? "";
 
-export async function fetchMarketRules(
-  connection: Connection,
-  pmMarket: PublicKey,
-): Promise<MarketRulesView | null> {
-  const program = settlerProgram(connection);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const r: any = await (program.account as any).marketRules.fetchNullable(rulesPda(pmMarket));
-  if (!r) return null;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toRulesView(r: any): MarketRulesView {
   const sym = Buffer.from(r.underlying as number[]);
   const end = sym.indexOf(0);
   return {
@@ -205,6 +199,24 @@ export async function fetchMarketRules(
     bondAmountRaw: BigInt(r.bondAmount.toString()),
     resolverSet: r.resolverSet,
   };
+}
+
+export async function fetchMarketRules(
+  connection: Connection,
+  pmMarket: PublicKey,
+): Promise<MarketRulesView | null> {
+  const program = settlerProgram(connection);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const r: any = await (program.account as any).marketRules.fetchNullable(rulesPda(pmMarket));
+  return r ? toRulesView(r) : null;
+}
+
+/** Every Ballastline market registered with the settler (discovered on chain, no registry file). */
+export async function listMarketRules(connection: Connection): Promise<MarketRulesView[]> {
+  const program = settlerProgram(connection);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const all: any[] = await (program.account as any).marketRules.all();
+  return all.map((a) => toRulesView(a.account));
 }
 
 export const SETTLER_IDL = settlerIdl;

@@ -17,6 +17,7 @@ import {
   ComputeBudgetProgram,
   Connection,
   PublicKey,
+  SystemProgram,
   Transaction,
   type TransactionInstruction,
 } from "@solana/web3.js";
@@ -270,3 +271,56 @@ export async function tokenBalance(connection: Connection, account: PublicKey): 
 
 export const PM_AMM_IDL = pmAmmIdl;
 export { PM_AMM_PROGRAM_ID };
+
+// --- Liquidity and claims -----------------------------------------------------
+
+export function lpPositionPda(market: PublicKey, owner: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [new TextEncoder().encode("lp"), market.toBuffer(), owner.toBuffer()],
+    PM_AMM_PROGRAM_ID,
+  )[0];
+}
+
+export async function buildDepositIx(
+  connection: Connection,
+  p: { signer: PublicKey; market: PmMarketState; amountRaw: bigint },
+): Promise<TransactionInstruction> {
+  const methods = pmAmmProgram(connection).methods as unknown as MethodMap;
+  const { market } = p;
+  return methods.depositLiquidity!(new BN(p.amountRaw.toString()))
+    .accountsPartial({
+      signer: p.signer,
+      market: market.address,
+      collateralMint: market.collateralMint,
+      vault: pmVault(market.address),
+      userCollateral: getAssociatedTokenAddressSync(market.collateralMint, p.signer, true),
+      lpPosition: lpPositionPda(market.address, p.signer),
+      systemProgram: SystemProgram.programId,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
+}
+
+/** Burn winning (and losing) tokens after resolution; each winning token pays 1 USDC. */
+export async function buildClaimIx(
+  connection: Connection,
+  p: { signer: PublicKey; market: PmMarketState; amountRaw: bigint },
+): Promise<TransactionInstruction> {
+  const methods = pmAmmProgram(connection).methods as unknown as MethodMap;
+  const { market } = p;
+  const ata = (mint: PublicKey) => getAssociatedTokenAddressSync(mint, p.signer, true);
+  return methods.claimWinnings!(new BN(p.amountRaw.toString()))
+    .accountsPartial({
+      signer: p.signer,
+      market: market.address,
+      collateralMint: market.collateralMint,
+      yesMint: pmYesMint(market.address),
+      noMint: pmNoMint(market.address),
+      vault: pmVault(market.address),
+      userYes: ata(market.yesMint),
+      userNo: ata(market.noMint),
+      userCollateral: ata(market.collateralMint),
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
+}
