@@ -9,6 +9,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

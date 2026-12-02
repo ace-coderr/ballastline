@@ -41,6 +41,7 @@ export interface SettlementView {
   priceAE6: bigint;
   priceBE6: bigint;
   sourcesAgree: boolean;
+  sourcesFresh: boolean;
   evidenceHashHex: string;
   proposedAt: number;
   disputer: PublicKey | null;
@@ -69,6 +70,7 @@ export async function fetchSettlement(
     priceAE6: BigInt(s.priceAE6.toString()),
     priceBE6: BigInt(s.priceBE6.toString()),
     sourcesAgree: s.sourcesAgree,
+    sourcesFresh: s.sourcesFresh,
     evidenceHashHex: hex(s.evidenceHash),
     proposedAt: Number(s.proposedAt.toString()),
     disputer: s.disputer ?? null,
@@ -88,6 +90,8 @@ export async function buildProposeIx(
     outcome: Outcome;
     priceAE6: bigint;
     priceBE6: bigint;
+    /** Both sources counted under the freshness policy. False disables auto-finalize. */
+    sourcesFresh: boolean;
     evidenceHash: Uint8Array;
   },
 ): Promise<TransactionInstruction> {
@@ -95,6 +99,7 @@ export async function buildProposeIx(
     outcomeArg(p.outcome),
     new BN(p.priceAE6.toString()),
     new BN(p.priceBE6.toString()),
+    p.sourcesFresh,
     Array.from(p.evidenceHash),
   )
     .accountsPartial({

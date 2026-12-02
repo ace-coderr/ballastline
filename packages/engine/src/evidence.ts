@@ -18,10 +18,19 @@ export interface EvidenceSource {
   asOf: string;
   /** When we read it (ISO 8601 UTC). */
   fetchedAt: string;
+  /** Seconds the price predated expiry when produced (negative = after expiry). */
+  ageAtExpirySecs: number;
+  /** Seconds old when we read it. */
+  ageAtReadSecs: number;
+  /** Whether this price counts as an independent, fresh source. */
+  counted: boolean;
+  /** Plain-language reason shown in the Settlement Court. */
+  reason: string;
 }
 
 export interface EvidenceSnapshot {
-  version: 1;
+  /** 2 adds per-source freshness (`counted`, ages) and `sourcesFresh`. */
+  version: 2;
   /** pm-AMM market address (base58). */
   market: string;
   underlying: string;
@@ -33,6 +42,13 @@ export interface EvidenceSnapshot {
   /** Average of the two attested prices, scaled 1e6. */
   referencePriceE6: string;
   sourcesAgree: boolean;
+  /** True only when BOTH sources counted. False disables auto-finalize. */
+  sourcesFresh: boolean;
+  /** The freshness limits that were applied. */
+  policy: {
+    maxAgeBeforeExpirySecs: Record<string, number>;
+    maxLagAfterExpirySecs: number;
+  };
   outcome: "yes" | "no";
 }
 

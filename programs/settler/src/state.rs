@@ -85,6 +85,9 @@ pub struct Settlement {
     pub price_b_e6: u64,
     /// Whether the two prices agree within the market's tolerance.
     pub sources_agree: bool,
+    /// Whether both sources were fresh enough to count (proposer-attested; the
+    /// evidence JSON committed by `evidence_hash` lists each source's age).
+    pub sources_fresh: bool,
     pub evidence_hash: [u8; 32],
     pub proposed_at: i64,
     pub disputer: Option<Pubkey>,

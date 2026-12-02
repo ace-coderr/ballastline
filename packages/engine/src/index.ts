@@ -4,6 +4,7 @@ export * from "./ladder";
 export * from "./distribution";
 export * from "./perp";
 export * from "./evidence";
+export * from "./freshness";
 export * from "./settlement-evidence";
 export * from "./txpack";
 export * from "./chain/constants";

@@ -107,6 +107,7 @@ pub mod settler {
         outcome: Outcome,
         price_a_e6: u64,
         price_b_e6: u64,
+        sources_fresh: bool,
         evidence_hash: [u8; 32],
     ) -> Result<()> {
         let rules = &ctx.accounts.rules;
@@ -131,6 +132,9 @@ pub mod settler {
         s.price_a_e6 = price_a_e6;
         s.price_b_e6 = price_b_e6;
         s.sources_agree = agree;
+        // Attested by the proposer; the evidence hash commits to the per-source ages
+        // behind it, so anyone can dispute a false claim.
+        s.sources_fresh = sources_fresh;
         s.evidence_hash = evidence_hash;
         s.proposed_at = now;
         s.disputer = None;
@@ -195,6 +199,7 @@ pub mod settler {
         let s = &mut ctx.accounts.settlement;
         require!(s.status == Status::Proposed, SettlerError::InvalidStatus);
         require!(s.sources_agree, SettlerError::SourcesDisagree);
+        require!(s.sources_fresh, SettlerError::SourcesStale);
         let window_end = s
             .proposed_at
             .checked_add(rules.dispute_window_secs)
@@ -274,9 +279,12 @@ pub mod settler {
                 }
             }
             Status::Proposed => {
-                // Only for sources that disagree beyond tolerance: nobody is
-                // slashed, the proposer simply gets the bond back.
-                require!(!s.sources_agree, SettlerError::NotEscalatable);
+                // Only when the sources disagree beyond tolerance or are not both
+                // fresh: nobody is slashed, the proposer simply gets the bond back.
+                require!(
+                    !(s.sources_agree && s.sources_fresh),
+                    SettlerError::NotEscalatable
+                );
                 s.status = Status::Escalated;
                 pay_from_vault(
                     &ctx.accounts.token_program,
@@ -306,7 +314,7 @@ pub mod settler {
         let s = &ctx.accounts.settlement;
         let started = match s.status {
             Status::Disputed => s.disputed_at,
-            Status::Proposed if !s.sources_agree => s.proposed_at,
+            Status::Proposed if !(s.sources_agree && s.sources_fresh) => s.proposed_at,
             _ => return err!(SettlerError::NotEscalatable),
         };
         let deadline = started

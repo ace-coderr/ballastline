@@ -597,6 +597,10 @@
           "type": "u64"
         },
         {
+          "name": "sources_fresh",
+          "type": "bool"
+        },
+        {
           "name": "evidence_hash",
           "type": {
             "array": [
@@ -1015,26 +1019,31 @@
     },
     {
       "code": 6023,
+      "name": "SourcesStale",
+      "msg": "A source was too old to count: only the resolver set can settle"
+    },
+    {
+      "code": 6024,
       "name": "BadResolvers",
       "msg": "Not a member of the resolver set, or signers are not distinct"
     },
     {
-      "code": 6024,
+      "code": 6025,
       "name": "NotEscalatable",
       "msg": "Escalation is not available for this settlement"
     },
     {
-      "code": 6025,
+      "code": 6026,
       "name": "TimeoutNotElapsed",
       "msg": "Escalation timeout has not elapsed"
     },
     {
-      "code": 6026,
+      "code": 6027,
       "name": "MissingDisputerAccount",
       "msg": "Missing the disputer's token account"
     },
     {
-      "code": 6027,
+      "code": 6028,
       "name": "Overflow",
       "msg": "Arithmetic overflow"
     }
@@ -1399,6 +1408,14 @@
             "name": "sources_agree",
             "docs": [
               "Whether the two prices agree within the market's tolerance."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "sources_fresh",
+            "docs": [
+              "Whether both sources were fresh enough to count (proposer-attested; the",
+              "evidence JSON committed by `evidence_hash` lists each source's age)."
             ],
             "type": "bool"
           },

@@ -19,6 +19,7 @@ import {
   fetchPmMarket,
   fetchSettlement,
   listMarketRules,
+  MAX_AUTO_PROPOSE_AGE_SECS,
   PhoenixClient,
   type MarketRulesView,
 } from "@ballastline/engine";
@@ -34,8 +35,15 @@ export async function proposeIfDue(
   market: PublicKey,
   rules: MarketRulesView,
   now = Math.floor(Date.now() / 1000),
+  force = false,
 ): Promise<string | null> {
   if (now < rules.expiryTs) return null;
+  // A price read long after expiry is not the price at expiry. Leave such markets for a
+  // deliberate manual proposal (or the resolver set) rather than settling them blindly.
+  if (!force && now - rules.expiryTs > MAX_AUTO_PROPOSE_AGE_SECS) {
+    console.log("  too long past expiry for an automatic proposal; needs manual handling");
+    return null;
+  }
   const pm = await fetchPmMarket(conn, market);
   if (!pm || pm.resolved) return null;
   // Markets that never received liquidity cannot have traders; do not spend bonds on them.
@@ -52,7 +60,7 @@ export async function proposeIfDue(
   for (const w of ev.warnings) console.log(`  warning: ${w}`);
   console.log(
     `  evidence: A=${Number(ev.priceAE6) / 1e6} B=${Number(ev.priceBE6) / 1e6} -> ${ev.outcome.toUpperCase()}` +
-      ` (agree=${ev.sourcesAgree}) hash ${ev.hashed.hashHex.slice(0, 16)}…`,
+      ` (agree=${ev.sourcesAgree}, fresh=${ev.sourcesFresh}) hash ${ev.hashed.hashHex.slice(0, 16)}…`,
   );
   mkdirSync(EVIDENCE_DIR, { recursive: true });
   writeFileSync(join(EVIDENCE_DIR, `${market.toBase58()}.json`), `${ev.hashed.json}\n`);
@@ -64,6 +72,7 @@ export async function proposeIfDue(
     outcome: ev.outcome,
     priceAE6: ev.priceAE6,
     priceBE6: ev.priceBE6,
+    sourcesFresh: ev.sourcesFresh,
     evidenceHash: ev.hashed.hash,
   });
   return sendTx(conn, bot, [ix]);
@@ -77,7 +86,7 @@ export async function finalizeIfDue(
   now = Math.floor(Date.now() / 1000),
 ): Promise<string | null> {
   const s = await fetchSettlement(conn, market);
-  if (!s || s.status !== "proposed" || !s.sourcesAgree) return null;
+  if (!s || s.status !== "proposed" || !s.sourcesAgree || !s.sourcesFresh) return null;
   if (now < s.proposedAt + rules.disputeWindowSecs) return null;
   const ix = await buildFinalizeIx(conn, { caller: caller.publicKey, pmMarket: market });
   return sendTx(conn, caller, [ix]);
@@ -92,8 +101,11 @@ async function main() {
         (r): r is MarketRulesView => r !== null,
       )
     : await listMarketRules(conn);
-  console.log(`${all.length} market(s) registered`);
-  for (const rules of all) {
+  // Only markets that expired within the last day can still need a proposal or finalize.
+  const horizon = Math.floor(Date.now() / 1000) - 24 * 3600;
+  const candidates = only ? all : all.filter((r) => r.expiryTs > horizon);
+  console.log(`${all.length} market(s) registered, ${candidates.length} recent`);
+  for (const rules of candidates) {
     const m = rules.pmMarket;
     console.log(`${rules.underlying} >= ${Number(rules.strikeE6) / 1e6}  ${m.toBase58()}`);
     try {

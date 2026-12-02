@@ -8,7 +8,7 @@ import {
 } from "./evidence";
 
 const snap = (): EvidenceSnapshot => ({
-  version: 1,
+  version: 2,
   market: "3F73gAB7cthyftYtK6Ea9bFyHYhke67g5y5MQs5Y5uSJ",
   underlying: "GOLD",
   strikeE6: "3640000000",
@@ -23,6 +23,10 @@ const snap = (): EvidenceSnapshot => ({
       priceE6: "3644100000",
       asOf: "2026-12-02T16:32:20.000Z",
       fetchedAt: "2026-12-02T16:32:21.000Z",
+      ageAtExpirySecs: -5,
+      ageAtReadSecs: 1,
+      counted: true,
+      reason: "Counted: updated 0 min after expiry.",
     },
     {
       kind: "pythPush",
@@ -31,10 +35,19 @@ const snap = (): EvidenceSnapshot => ({
       priceE6: "3649560000",
       asOf: "2026-12-02T16:32:10.000Z",
       fetchedAt: "2026-12-02T16:32:21.000Z",
+      ageAtExpirySecs: 5,
+      ageAtReadSecs: 11,
+      counted: true,
+      reason: "Counted: updated 0 min before expiry.",
     },
   ],
   referencePriceE6: "3646830000",
   sourcesAgree: true,
+  sourcesFresh: true,
+  policy: {
+    maxAgeBeforeExpirySecs: { phoenixMark: 120, phoenixIndex: 120, pythPush: 300 },
+    maxLagAfterExpirySecs: 1800,
+  },
   outcome: "yes",
 });
 

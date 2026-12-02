@@ -10,6 +10,7 @@ import {
   type EvidenceSource,
   type HashedEvidence,
 } from "./evidence";
+import { assessSource, DEFAULT_POLICY, type FreshnessPolicy } from "./freshness";
 
 export interface CollectedEvidence {
   snapshot: EvidenceSnapshot;
@@ -18,10 +19,10 @@ export interface CollectedEvidence {
   priceBE6: bigint;
   outcome: Outcome;
   sourcesAgree: boolean;
+  /** Both sources counted under the freshness policy. */
+  sourcesFresh: boolean;
   warnings: string[];
 }
-
-const iso = (d: string | undefined, fallback: string) => d ?? fallback;
 
 /** Mirror of the on-chain agreement test (diff*20000 <= tol*(a+b)). */
 export function pricesAgree(a: bigint, b: bigint, toleranceBps: number): boolean {
@@ -41,36 +42,34 @@ export function outcomeFor(
   return yes ? "yes" : "no";
 }
 
+type RawSource = {
+  kind: SourceKind;
+  source: string;
+  url: string;
+  priceE6: string;
+  asOf: string;
+  fetchedAt: string;
+};
+
 async function readSource(
   kind: SourceKind,
   underlying: string,
   conn: Connection,
   phoenix: PhoenixClient,
-): Promise<EvidenceSource & { stale: boolean }> {
+): Promise<RawSource> {
   const symbol = PHOENIX_SYMBOL[underlying as Underlying];
   if (!symbol) throw new Error(`Unsupported underlying "${underlying}"`);
-  if (kind === "phoenixMark") {
-    const m = await phoenix.markPrice(symbol);
-    return {
-      kind,
-      source: m.source,
-      url: m.url,
-      priceE6: priceToE6(m.value).toString(),
-      asOf: iso(m.asOf, m.fetchedAt),
-      fetchedAt: m.fetchedAt,
-      stale: false,
-    };
-  }
-  if (kind === "phoenixIndex") {
+  if (kind === "phoenixMark" || kind === "phoenixIndex") {
+    // One call gives mark, index and the exchange's own timestamp for both.
     const s = await phoenix.latestStats(symbol);
+    const v = kind === "phoenixMark" ? s.mark : s.oracle;
     return {
       kind,
-      source: s.oracle.source,
-      url: s.oracle.url,
-      priceE6: priceToE6(s.oracle.value).toString(),
-      asOf: iso(s.oracle.asOf, s.oracle.fetchedAt),
-      fetchedAt: s.oracle.fetchedAt,
-      stale: false,
+      source: v.source,
+      url: v.url,
+      priceE6: priceToE6(v.value).toString(),
+      asOf: v.asOf ?? v.fetchedAt,
+      fetchedAt: v.fetchedAt,
     };
   }
   const feed = underlying as keyof typeof PYTH_FEED_ID;
@@ -81,9 +80,8 @@ async function readSource(
     source: p.source,
     url: p.url,
     priceE6: priceToE6(p.value).toString(),
-    asOf: iso(p.asOf, p.fetchedAt),
+    asOf: p.asOf ?? p.fetchedAt,
     fetchedAt: p.fetchedAt,
-    stale: p.stale === true,
   };
 }
 
@@ -92,30 +90,53 @@ export async function collectEvidence(opts: {
   phoenix: PhoenixClient;
   market: PublicKey;
   rules: MarketRulesView;
+  policy?: FreshnessPolicy;
 }): Promise<CollectedEvidence> {
   const { rules } = opts;
+  const policy = opts.policy ?? DEFAULT_POLICY;
   if (rules.sources.length < 2) throw new Error("Rules list fewer than two sources");
-  const read = await Promise.all(
+  const raw = await Promise.all(
     rules.sources.slice(0, 2).map((k) => readSource(k, rules.underlying, opts.conn, opts.phoenix)),
   );
-  const a = BigInt(read[0]!.priceE6);
-  const b = BigInt(read[1]!.priceE6);
+
+  const sources: EvidenceSource[] = raw.map((r) => {
+    const a = assessSource(
+      r.kind,
+      Date.parse(r.asOf) / 1000,
+      Date.parse(r.fetchedAt) / 1000,
+      rules.expiryTs,
+      policy,
+    );
+    return {
+      ...r,
+      ageAtExpirySecs: a.ageAtExpirySecs,
+      ageAtReadSecs: a.ageAtReadSecs,
+      counted: a.counted,
+      reason: a.reason,
+    };
+  });
+
+  const a = BigInt(sources[0]!.priceE6);
+  const b = BigInt(sources[1]!.priceE6);
   const agree = pricesAgree(a, b, rules.toleranceBps);
+  const fresh = sources.every((s) => s.counted);
   const outcome = outcomeFor(rules, a, b);
+
   const warnings: string[] = [];
-  for (const r of read) {
-    if (r.stale)
-      warnings.push(`${r.source} is stale (as of ${r.asOf}); the two sources are a weaker pair.`);
-    const lag = (Date.parse(r.asOf) / 1000 - rules.expiryTs) / 60;
-    if (lag < -15) warnings.push(`${r.source} predates expiry by ${(-lag).toFixed(0)} minutes.`);
+  for (const s of sources) if (!s.counted) warnings.push(`${s.source}: ${s.reason}`);
+  if (!fresh) {
+    warnings.push(
+      "Fewer than two fresh sources: auto-finalize is disabled and the 2-of-3 resolver set will settle this market.",
+    );
   }
-  if (!agree)
+  if (!agree) {
     warnings.push(
       "Sources disagree beyond tolerance: only the resolver set can settle this market.",
     );
-  const sources: EvidenceSource[] = read.map(({ stale: _stale, ...s }) => s);
+  }
+
   const snapshot: EvidenceSnapshot = {
-    version: 1,
+    version: 2,
     market: opts.market.toBase58(),
     underlying: rules.underlying,
     strikeE6: rules.strikeE6.toString(),
@@ -125,6 +146,11 @@ export async function collectEvidence(opts: {
     sources,
     referencePriceE6: ((a + b) / 2n).toString(),
     sourcesAgree: agree,
+    sourcesFresh: fresh,
+    policy: {
+      maxAgeBeforeExpirySecs: { ...policy.maxAgeBeforeExpirySecs },
+      maxLagAfterExpirySecs: policy.maxLagAfterExpirySecs,
+    },
     outcome,
   };
   return {
@@ -134,6 +160,7 @@ export async function collectEvidence(opts: {
     priceBE6: b,
     outcome,
     sourcesAgree: agree,
+    sourcesFresh: fresh,
     warnings,
   };
 }

@@ -234,6 +234,65 @@ fn stalled_dispute_refunds_both_bonds_and_allows_a_fresh_proposal() {
 }
 
 #[test]
+fn a_stale_source_blocks_finalize_even_when_prices_agree() {
+    let mut e = Env::new();
+    let proposer = e.user(100 * USDC);
+    let p = proposer.pubkey();
+    e.warp_past_expiry();
+    // Prices agree (105.0 / 105.1) but the proposer attests that a source was stale.
+    let ix = e.propose_ix_fresh(&p, Outcome::Yes, 105 * USDC, 105_100_000, false, [4; 32]);
+    e.send(&p, ix).expect("propose with stale sources is allowed, but flagged");
+    let s = e.settlement().unwrap();
+    assert!(s.sources_agree);
+    assert!(!s.sources_fresh);
+
+    let t = e.now() + e.spec.dispute_window_secs + 5;
+    e.warp_to(t);
+    let ix = e.finalize_ix(&p, &p);
+    assert!(e.send(&p, ix).is_err(), "auto-finalize must be disabled on stale sources");
+    assert!(!e.pm_market().resolved);
+
+    // The resolver set can settle it; the proposer's bond is returned, nobody slashed.
+    let (ra, rb) = (e.resolvers[0].pubkey(), e.resolvers[1].pubkey());
+    e.svm.airdrop(&ra, 1_000_000_000).unwrap();
+    let ix = e.escalate_ix(&ra, &rb, Outcome::Yes, &p, None);
+    e.send(&ra, ix).expect("resolvers settle a stale-source market");
+    assert!(e.pm_market().resolved);
+    assert_eq!(e.usdc_of(&p), 100 * USDC);
+    assert_eq!(e.balance(&e.bond_vault_pda()), 0);
+}
+
+#[test]
+fn a_stale_proposal_can_be_disputed_like_any_other() {
+    let mut e = Env::new();
+    let proposer = e.user(100 * USDC);
+    let disputer = e.user(100 * USDC);
+    let (p, d) = (proposer.pubkey(), disputer.pubkey());
+    e.warp_past_expiry();
+    let ix = e.propose_ix_fresh(&p, Outcome::Yes, 105 * USDC, 105_100_000, false, [4; 32]);
+    e.send(&p, ix).unwrap();
+    let ix = e.dispute_ix(&d, Outcome::No, [9; 32]);
+    e.send(&d, ix).expect("dispute a stale proposal");
+    assert_eq!(e.settlement().unwrap().status, Status::Disputed);
+}
+
+#[test]
+fn a_stale_proposal_refunds_after_the_timeout_if_resolvers_never_act() {
+    let mut e = Env::new();
+    let proposer = e.user(100 * USDC);
+    let p = proposer.pubkey();
+    e.warp_past_expiry();
+    let ix = e.propose_ix_fresh(&p, Outcome::Yes, 105 * USDC, 105_100_000, false, [4; 32]);
+    e.send(&p, ix).unwrap();
+    let t = e.now() + settler::ESCALATION_TIMEOUT_SECS;
+    e.warp_to(t);
+    let ix = e.refund_ix(&p, &p, None);
+    e.send(&p, ix).expect("refund_stalled on a stale proposal");
+    assert_eq!(e.usdc_of(&p), 100 * USDC);
+    assert!(e.settlement().is_none());
+}
+
+#[test]
 fn full_trading_lifecycle_with_settler_resolution_and_claim() {
     use settler::pm_amm::types::SwapDirection;
     let mut e = Env::new();

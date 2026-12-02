@@ -258,6 +258,18 @@ impl Env {
         b: u64,
         hash: [u8; 32],
     ) -> Instruction {
+        self.propose_ix_fresh(proposer, outcome, a, b, true, hash)
+    }
+
+    pub fn propose_ix_fresh(
+        &self,
+        proposer: &Pubkey,
+        outcome: Outcome,
+        a: u64,
+        b: u64,
+        fresh: bool,
+        hash: [u8; 32],
+    ) -> Instruction {
         Instruction {
             program_id: settler::ID,
             accounts: settler::accounts::Propose {
@@ -277,6 +289,7 @@ impl Env {
                 outcome,
                 price_a_e6: a,
                 price_b_e6: b,
+                sources_fresh: fresh,
                 evidence_hash: hash,
             }
             .data(),

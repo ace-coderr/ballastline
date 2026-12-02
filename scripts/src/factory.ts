@@ -8,7 +8,10 @@
  *    or would be closed at expiry;
  *  - refuses when a live ladder for the same underlying already expires within an hour
  *    of the requested expiry (avoids duplicate ladders);
- *  - refuses when the liquidity wallet cannot cover the seed.
+ *  - keeps at most 2 ladders live at a time;
+ *  - reclaims liquidity from expired markets first, then asks the official pm-AMM
+ *    faucet once (one wallet, no rotation) only if still short of mock USDC;
+ *  - refuses early when there is not enough devnet SOL for market rent.
  */
 import { PublicKey } from "@solana/web3.js";
 import { readFileSync } from "node:fs";
@@ -19,14 +22,19 @@ import {
   PHOENIX_SYMBOL,
   PhoenixClient,
   rawToUsdc,
+  settlerAuthorityPda,
   usdcToRaw,
   type Underlying,
 } from "@ballastline/engine";
+import { requestFaucet } from "./faucet";
 import { createLadder } from "./ladder-factory";
 import { connection, keyFromEnvOrFile } from "./lib";
+import { reclaimExpired } from "./reclaim";
 import { usdcBalance } from "./wallets";
 
 const here = dirname(fileURLToPath(import.meta.url));
+/** Ladders hold liquidity until expiry; keeping few live keeps the mock-USDC float small. */
+const MAX_LIVE_LADDERS = 2;
 
 function arg(name: string, fallback?: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -68,9 +76,25 @@ async function main() {
     return;
   }
 
-  // Duplicate guard.
+  // 1. Recycle: unwind expired positions first so their USDC can seed the next ladder.
+  console.log("Reclaiming liquidity from expired markets...");
+  const rec = await reclaimExpired(conn, lp, { log: (s) => console.log(`  ${s}`) });
+  console.log(
+    `  recovered $${rawToUsdc(rec.recoveredRaw)} from ${rec.marketsTouched} markets` +
+      (rec.skipped.length ? `, ${rec.skipped.length} skipped` : ""),
+  );
+
+  // 2. Keep at most MAX_LIVE_LADDERS ladders live at once (a ladder = one underlying + expiry).
   const nowSec = Math.floor(Date.now() / 1000);
-  const dup = (await listMarketRules(conn)).some(
+  const allRules = await listMarketRules(conn);
+  const live = new Set(
+    allRules.filter((r) => r.expiryTs > nowSec).map((r) => `${r.underlying}@${r.expiryTs}`),
+  );
+  if (live.size >= MAX_LIVE_LADDERS) {
+    console.log(`SKIP: ${live.size} ladders are already live (maximum ${MAX_LIVE_LADDERS}).`);
+    return;
+  }
+  const dup = allRules.some(
     (r) =>
       r.underlying === underlying &&
       Math.abs(r.expiryTs - expiryMs / 1000) < 3600 &&
@@ -81,8 +105,31 @@ async function main() {
     return;
   }
 
+  // 3. Funds. SOL pays market rent and cannot be minted here, so refuse early instead of
+  //    failing halfway through a ladder.
+  const needSol = rungs * 40_000_000 + 60_000_000;
+  const haveSol =
+    (await conn.getBalance(lp.publicKey)) + (await conn.getBalance(settlerAuthorityPda()));
+  if (haveSol < needSol) {
+    console.log(
+      `SKIP: need about ${(needSol / 1e9).toFixed(2)} SOL for rent across the liquidity wallet and the authority PDA, have ${(haveSol / 1e9).toFixed(2)}. Top up devnet SOL.`,
+    );
+    return;
+  }
   const need = usdcToRaw(seed) * BigInt(rungs);
-  const have = await usdcBalance(conn, lp.publicKey);
+  let have = await usdcBalance(conn, lp.publicKey);
+  if (have < need) {
+    console.log(
+      `Liquidity wallet has $${rawToUsdc(have)}, needs $${rawToUsdc(need)}. Asking the official pm-AMM faucet once...`,
+    );
+    const f = await requestFaucet(lp.publicKey.toBase58());
+    console.log(
+      f.ok
+        ? `  faucet paid ${f.amount} mock USDC`
+        : `  faucet declined: ${f.message}${f.rateLimited ? " (rate limited)" : ""}`,
+    );
+    have = await usdcBalance(conn, lp.publicKey);
+  }
   if (have < need) {
     console.log(`SKIP: liquidity wallet has $${rawToUsdc(have)}, needs $${rawToUsdc(need)}.`);
     return;

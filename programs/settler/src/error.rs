@@ -48,6 +48,8 @@ pub enum SettlerError {
     SelfDispute,
     #[msg("Sources disagree beyond tolerance: only the resolver set can settle")]
     SourcesDisagree,
+    #[msg("A source was too old to count: only the resolver set can settle")]
+    SourcesStale,
     #[msg("Not a member of the resolver set, or signers are not distinct")]
     BadResolvers,
     #[msg("Escalation is not available for this settlement")]
