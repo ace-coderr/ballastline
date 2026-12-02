@@ -22,9 +22,9 @@ import {
   fetchSettlement,
   listMarketRules,
   rawToUsdc,
+  sha256Text,
   type Outcome,
 } from "@ballastline/engine";
-import { sha256 } from "@noble/hashes/sha2.js";
 import { createLadder } from "./ladder-factory";
 import { connection, keyFromEnvOrFile, loadOrCreateKey, sendTx } from "./lib";
 import { proposeIfDue } from "./settle";
@@ -115,7 +115,7 @@ async function main() {
     pmMarket: market,
     collateralMint: rules.collateralMint,
     counterOutcome: counter,
-    counterEvidenceHash: sha256(new TextEncoder().encode(counterDoc)),
+    counterEvidenceHash: sha256Text(counterDoc),
   });
   const disputeSig = await sendTx(conn, disputer, [disputeIx]);
   s = (await fetchSettlement(conn, market))!;

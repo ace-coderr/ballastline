@@ -94,6 +94,11 @@ export function hashEvidence(snapshot: EvidenceSnapshot): HashedEvidence {
   return { json, hashHex: bytesToHex(hash), hash };
 }
 
+/** SHA-256 of a UTF-8 string, as bytes (used for counter-evidence documents). */
+export function sha256Text(text: string): Uint8Array {
+  return sha256(new TextEncoder().encode(text));
+}
+
 /** Verify published JSON against an on-chain hash (hex). */
 export function verifyEvidence(json: string, expectedHashHex: string): boolean {
   const recomputed = bytesToHex(sha256(new TextEncoder().encode(canonicalJson(JSON.parse(json)))));
