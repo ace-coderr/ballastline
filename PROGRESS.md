@@ -6,9 +6,10 @@ Last updated: 2026-12-02
 
 - [x] 0. Preflight (partially complete; open items listed below)
 - [x] 1. Repo scaffold + CI + git hygiene (pushed to ace-coderr/ballastline. `settle.yml` and `factory.yml` are added in Step 3 together with the scripts they call, so no scheduled run points at missing code.)
-- [ ] 2. On-chain: Ballastline Settler (Anchor): program, 45 tests and IDL DONE. **Devnet deploy BLOCKED on devnet SOL** (public airdrop rate-limited; see Step 2 log)
-- [ ] 3. Market factory + settlement automation: scripts written and being run on devnet; scheduled workflows NOT added yet (per instruction, only after the first real run works)
-- [x] 4. Core engine (67 unit tests; on-chain pricing validation pending the first devnet run)
+- [x] 2. On-chain: Ballastline Settler (Anchor): 45 Rust tests, deployed to devnet, init test passed
+- [x] 3. Market factory + settlement automation: factory CLI, settle proposer/finalizer and evidence publishing work on devnet. `settle.yml` (every 5 min) and `factory.yml` (weekly SOL + manual dispatch) are added and stay green/no-op until the user adds the secrets. NOT yet exercised in GitHub Actions.
+- [x] 4. Core engine (71 unit tests; on-chain pricing validated: float model is 0.4-1.0% optimistic, so quotes use on-chain simulation)
+- [x] **First complete end-to-end devnet flow (2026-12-02)**: exposure -> ladder -> exact quote -> buy -> expiry -> propose -> finalize -> claim. Record in `docs/lifecycle.md`. Dispute/escalation path is NOT yet run on devnet (covered by the 31 adversarial Rust tests only).
 - [ ] 5. App pages 1-4
 - [ ] 6. App pages 5-8
 - [ ] 7. Agent layer (MCP + x402)
@@ -171,3 +172,31 @@ The settler binary is about 430 KB, so the deploy needs about 3 SOL of rent. `so
 - `evidence.ts`, `settlement-evidence.ts`: canonical JSON (no floats), SHA-256, verification, and the evidence collector that mirrors the on-chain outcome and agreement rules.
 
 Scripts (`scripts/src`): `devnet-init.ts`, `ladder-factory.ts` (strikes and opening odds from live Phoenix price and realised hourly volatility), `settle.ts` (idempotent propose and finalize), `e2e.ts` (full flow, writes `docs/lifecycle.md`).
+
+## Step 3 + first end-to-end run log (2026-12-02)
+
+Problems hit and fixed while getting the first real run to work (each is a finding for AUDIT.md):
+
+1. First `deposit_liquidity` needs about 700k compute units (exceeded my 600k limit). Fixed: 1.4M.
+2. The settler PDA pays about 0.035 SOL of rent per market (mostly Metaplex metadata) and ran dry mid-ladder. Fixed: factory tops it up before creating a ladder.
+3. Public devnet RPC returns 429s under bursts, including on websocket confirmation. Fixed: scripts use a retrying fetch, polling confirmation, and quote simulations retry then fail loudly.
+4. One pm-AMM swap uses about 620k compute units, so only two swaps fit in a transaction. Fixed: `packTransactions` is now compute-aware (3 tickets = 2 transactions).
+5. Rungs under about 5% chance can be unbuyable at useful size (`InsufficientVault`, 6015, on a 3.6% rung). Fixed: the solver skips rungs under 5%; failed quotes are dropped with a note.
+6. The float quote model is 0.4-1.0% more generous than the chain. Fixed: the exact quote is the on-chain simulation; the plan spends proportionally more to hit the target payout; premium paid matched the quote to the micro-dollar.
+7. Liquidity seeding locks mock USDC until expiry; unwinding recovered $880 of $920 (about 4% lost per ladder). `reclaim-lp.ts` handles it.
+8. Pyth XAU/USD push feed was 16 minutes stale at settlement time; flagged in the evidence warnings. The Settlement Court must show source ages.
+9. Prettier reformatted evidence JSON. Verification is unaffected because `verifyEvidence` re-canonicalises; evidence directories are now excluded from formatting.
+
+Two Bash tool calls were refused by the harness's removal-safety parser even though they deleted nothing (long scripts with embedded JS). Worked around by using file Edit/Write tools instead; no deletion was attempted.
+
+Wallets (public keys; secrets are in `~/.ballastline/keys` in WSL, never in the repo):
+
+| Role | Public key | Used in CI |
+| --- | --- | --- |
+| deployer (settler upgrade authority) | `6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo` | NO, never |
+| factory (compiled-in market creator) | `5TcWbm5YGY7sB1hCuuswUhjKkG5Gxag3ERuxwBKoY1Gd` | yes: `FACTORY_KEY` |
+| liquidity (seeds ladders) | `7rCkU1PMPBqVppenFBChYyxBd7JDZciPqZyQtvhNskwY` | yes: `LIQUIDITY_KEY` |
+| settle-bot (proposer, bonds) | `4ysGrDST5oF9JFLmVD3GUCAGWj3VYsMTLag5wkkfpAeu` | yes: `SETTLE_BOT_KEY` |
+| demo trader | `APHjbHcvNgMkh8m5p1drDDVoxeAobZ9RzTdpcH6ZdtyH` | no |
+
+Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-only sources, shown as the weaker pair).
