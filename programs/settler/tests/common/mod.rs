@@ -38,7 +38,9 @@ pub fn pk(s: &str) -> Pubkey {
 }
 
 fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
 }
 
 fn settler_so() -> PathBuf {
@@ -55,7 +57,10 @@ static SIG_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 /// Send `ix` with `fee_payer` as the only declared payer (no real signatures).
 pub fn send(svm: &mut LiteSVM, fee_payer: &Pubkey, ix: Instruction) -> Result<(), String> {
-    let ixs = [ComputeBudgetInstruction::set_compute_unit_limit(1_400_000), ix];
+    let ixs = [
+        ComputeBudgetInstruction::set_compute_unit_limit(1_400_000),
+        ix,
+    ];
     let mut msg = Message::new(&ixs, Some(fee_payer));
     msg.recent_blockhash = svm.latest_blockhash();
     let mut tx = Transaction::new_unsigned(msg);
@@ -128,15 +133,20 @@ impl Env {
     /// Everything except `register_market` itself.
     pub fn bare(spec: Spec) -> Env {
         let mut svm = LiteSVM::new().with_sigverify(false);
-        svm.add_program_from_file(pk(PM_AMM_ID), fixture("pm_amm.so")).expect("load pm_amm.so");
+        svm.add_program_from_file(pk(PM_AMM_ID), fixture("pm_amm.so"))
+            .expect("load pm_amm.so");
         svm.add_program_from_file(pk(MPL_METADATA_ID), fixture("mpl_token_metadata.so"))
             .expect("load mpl_token_metadata.so");
         svm.add_program_from_file(settler::ID, settler_so())
             .expect("load settler.so (run cargo build-sbf first)");
 
         let mint_authority = Keypair::new();
-        svm.airdrop(&mint_authority.pubkey(), 100_000_000_000).unwrap();
-        let mint = CreateMint::new(&mut svm, &mint_authority).decimals(6).send().unwrap();
+        svm.airdrop(&mint_authority.pubkey(), 100_000_000_000)
+            .unwrap();
+        let mint = CreateMint::new(&mut svm, &mint_authority)
+            .decimals(6)
+            .send()
+            .unwrap();
 
         let creator = settler::MARKET_CREATOR;
         svm.airdrop(&creator, 100_000_000_000).unwrap();
@@ -164,7 +174,11 @@ impl Env {
     }
 
     pub fn resolver_keys(&self) -> [Pubkey; 3] {
-        [self.resolvers[0].pubkey(), self.resolvers[1].pubkey(), self.resolvers[2].pubkey()]
+        [
+            self.resolvers[0].pubkey(),
+            self.resolvers[1].pubkey(),
+            self.resolvers[2].pubkey(),
+        ]
     }
 
     pub fn rules_pda(&self) -> Pubkey {
@@ -172,13 +186,19 @@ impl Env {
     }
 
     pub fn settlement_pda(&self) -> Pubkey {
-        Pubkey::find_program_address(&[settler::SETTLEMENT_SEED, self.market.as_ref()], &settler::ID)
-            .0
+        Pubkey::find_program_address(
+            &[settler::SETTLEMENT_SEED, self.market.as_ref()],
+            &settler::ID,
+        )
+        .0
     }
 
     pub fn bond_vault_pda(&self) -> Pubkey {
-        Pubkey::find_program_address(&[settler::BOND_VAULT_SEED, self.market.as_ref()], &settler::ID)
-            .0
+        Pubkey::find_program_address(
+            &[settler::BOND_VAULT_SEED, self.market.as_ref()],
+            &settler::ID,
+        )
+        .0
     }
 
     pub fn args(&self) -> RegisterMarketArgs {
@@ -353,13 +373,19 @@ impl Env {
     }
 
     pub fn pm_market(&self) -> pm_amm::accounts::Market {
-        let acct = self.svm.get_account(&self.market).expect("market account exists");
+        let acct = self
+            .svm
+            .get_account(&self.market)
+            .expect("market account exists");
         assert_eq!(acct.owner, pk(PM_AMM_ID), "market must be owned by pm-AMM");
         pm_amm::accounts::Market::try_deserialize(&mut acct.data.as_slice()).expect("decode market")
     }
 
     pub fn rules(&self) -> settler::MarketRules {
-        let acct = self.svm.get_account(&self.rules_pda()).expect("rules account exists");
+        let acct = self
+            .svm
+            .get_account(&self.rules_pda())
+            .expect("rules account exists");
         settler::MarketRules::try_deserialize(&mut acct.data.as_slice()).expect("decode rules")
     }
 
@@ -410,7 +436,9 @@ impl Env {
         self.create_ata(&user.pubkey(), &mint);
         let auth = self.mint_authority.insecure_clone();
         let dest = ata(&user.pubkey(), &mint);
-        MintTo::new(&mut self.svm, &auth, &mint, &dest, usdc_raw).send().expect("mint usdc");
+        MintTo::new(&mut self.svm, &auth, &mint, &dest, usdc_raw)
+            .send()
+            .expect("mint usdc");
         user
     }
 
@@ -480,7 +508,8 @@ pub fn ata(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
 pub fn deposit_ix(e: &Env, lp: &Pubkey, amount: u64) -> Instruction {
     let (_, _, vault) = market_pdas(&e.market);
     let p = pk(PM_AMM_ID);
-    let (lp_position, _) = Pubkey::find_program_address(&[b"lp", e.market.as_ref(), lp.as_ref()], &p);
+    let (lp_position, _) =
+        Pubkey::find_program_address(&[b"lp", e.market.as_ref(), lp.as_ref()], &p);
     Instruction {
         program_id: p,
         accounts: pm_amm::client::accounts::DepositLiquidity {
@@ -523,7 +552,12 @@ pub fn swap_ix(
             token_program: pk(TOKEN_PROGRAM),
         }
         .to_account_metas(None),
-        data: pm_amm::client::args::Swap { direction, amount_in, min_output }.data(),
+        data: pm_amm::client::args::Swap {
+            direction,
+            amount_in,
+            min_output,
+        }
+        .data(),
     }
 }
 

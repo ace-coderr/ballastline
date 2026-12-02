@@ -43,7 +43,10 @@ fn only_the_market_creator_can_register() {
 #[test]
 fn register_rejects_bad_rules() {
     let cases: Vec<(&str, Box<dyn Fn(&mut settler::RegisterMarketArgs)>)> = vec![
-        ("one source", Box::new(|a| a.sources = vec![SourceKind::PythPush])),
+        (
+            "one source",
+            Box::new(|a| a.sources = vec![SourceKind::PythPush]),
+        ),
         (
             "duplicate sources",
             Box::new(|a| a.sources = vec![SourceKind::PythPush, SourceKind::PythPush]),
@@ -51,7 +54,10 @@ fn register_rejects_bad_rules() {
         ("zero strike", Box::new(|a| a.strike_e6 = 0)),
         ("zero bond", Box::new(|a| a.bond_amount = 0)),
         ("window too short", Box::new(|a| a.dispute_window_secs = 5)),
-        ("window too long", Box::new(|a| a.dispute_window_secs = 30 * 24 * 3600)),
+        (
+            "window too long",
+            Box::new(|a| a.dispute_window_secs = 30 * 24 * 3600),
+        ),
         ("zero tolerance", Box::new(|a| a.tolerance_bps = 0)),
         ("huge tolerance", Box::new(|a| a.tolerance_bps = 9_000)),
         ("expiry in the past", Box::new(|a| a.end_ts = 1)),
@@ -64,7 +70,10 @@ fn register_rejects_bad_rules() {
                 a.resolver_set[1] = r;
             }),
         ),
-        ("default resolver", Box::new(|a| a.resolver_set[2] = Pubkey::default())),
+        (
+            "default resolver",
+            Box::new(|a| a.resolver_set[2] = Pubkey::default()),
+        ),
     ];
     for (label, mutate) in cases {
         let mut e = Env::bare(Spec::default());
@@ -114,7 +123,10 @@ fn cannot_propose_zero_prices() {
 fn cannot_propose_twice() {
     let (mut e, p, d) = expired();
     e.propose_yes(&p).unwrap();
-    assert!(e.propose_yes(&d).is_err(), "second proposal must fail while one is live");
+    assert!(
+        e.propose_yes(&d).is_err(),
+        "second proposal must fail while one is live"
+    );
     assert_eq!(e.balance(&e.bond_vault_pda()), 5 * USDC);
 }
 
@@ -161,7 +173,8 @@ fn can_dispute_in_the_last_second_of_the_window() {
     let t = e.now() + e.spec.dispute_window_secs - 1;
     e.warp_to(t);
     let ix = e.dispute_ix(&d, Outcome::No, [1; 32]);
-    e.send(&d, ix).expect("last second is still inside the window");
+    e.send(&d, ix)
+        .expect("last second is still inside the window");
 }
 
 #[test]
@@ -186,7 +199,11 @@ fn cannot_dispute_twice() {
     let third = e.user(100 * USDC).pubkey();
     let ix = e.dispute_ix(&third, Outcome::No, [2; 32]);
     assert!(e.send(&third, ix).is_err());
-    assert_eq!(e.balance(&e.bond_vault_pda()), 10 * USDC, "only two bonds in the vault");
+    assert_eq!(
+        e.balance(&e.bond_vault_pda()),
+        10 * USDC,
+        "only two bonds in the vault"
+    );
 }
 
 // ---- finalize -------------------------------------------------------------
@@ -260,7 +277,10 @@ fn escalate_needs_two_distinct_resolvers_from_the_set() {
     assert!(e.send(&r0, ix).is_err(), "same resolver twice");
     // Resolver + outsider.
     let ix = e.escalate_ix(&r0, &outsider, Outcome::Yes, &p, Some(&d));
-    assert!(e.send(&r0, ix).is_err(), "outsider is not in the resolver set");
+    assert!(
+        e.send(&r0, ix).is_err(),
+        "outsider is not in the resolver set"
+    );
     // Two outsiders.
     let other = solana_sdk::signature::Keypair::new().pubkey();
     let ix = e.escalate_ix(&outsider, &other, Outcome::Yes, &p, Some(&d));
@@ -282,7 +302,11 @@ fn escalate_rejects_a_swapped_winner_account() {
     let thief = e.user(0).pubkey();
     // Disputer wins, but the attacker substitutes their own account for the disputer's.
     let mut ix = e.escalate_ix(&ra, &rb, Outcome::No, &p, Some(&d));
-    let idx = ix.accounts.iter().position(|m| m.pubkey == ata(&d, &e.mint)).unwrap();
+    let idx = ix
+        .accounts
+        .iter()
+        .position(|m| m.pubkey == ata(&d, &e.mint))
+        .unwrap();
     ix.accounts[idx].pubkey = ata(&thief, &e.mint);
     assert!(e.send(&ra, ix).is_err());
     assert_eq!(e.usdc_of(&thief), 0);
@@ -305,7 +329,10 @@ fn escalate_cannot_run_on_agreeing_undisputed_proposal() {
     let (ra, rb) = (e.resolvers[0].pubkey(), e.resolvers[1].pubkey());
     fund(&mut e, &ra);
     let ix = e.escalate_ix(&ra, &rb, Outcome::No, &p, None);
-    assert!(e.send(&ra, ix).is_err(), "resolvers cannot override an agreeing, undisputed proposal");
+    assert!(
+        e.send(&ra, ix).is_err(),
+        "resolvers cannot override an agreeing, undisputed proposal"
+    );
 }
 
 #[test]
@@ -348,7 +375,10 @@ fn cannot_refund_a_healthy_proposal() {
     let t = e.now() + settler::ESCALATION_TIMEOUT_SECS + 1;
     e.warp_to(t);
     let ix = e.refund_ix(&p, &p, None);
-    assert!(e.send(&p, ix).is_err(), "agreeing, undisputed proposals use finalize");
+    assert!(
+        e.send(&p, ix).is_err(),
+        "agreeing, undisputed proposals use finalize"
+    );
 }
 
 #[test]
@@ -358,7 +388,11 @@ fn refund_cannot_misdirect_bonds() {
     e.warp_to(t);
     let thief = e.user(0).pubkey();
     let mut ix = e.refund_ix(&thief, &p, Some(&d));
-    let idx = ix.accounts.iter().position(|m| m.pubkey == ata(&d, &e.mint)).unwrap();
+    let idx = ix
+        .accounts
+        .iter()
+        .position(|m| m.pubkey == ata(&d, &e.mint))
+        .unwrap();
     ix.accounts[idx].pubkey = ata(&thief, &e.mint);
     assert!(e.send(&thief, ix).is_err());
     assert_eq!(e.usdc_of(&thief), 0);
@@ -371,14 +405,20 @@ fn nobody_can_resolve_the_pm_amm_market_directly() {
     let (mut e, p, _) = expired();
     let ix = Instruction {
         program_id: pk(PM_AMM_ID),
-        accounts: settler::pm_amm::client::accounts::ResolveMarket { signer: p, market: e.market }
-            .to_account_metas(None),
+        accounts: settler::pm_amm::client::accounts::ResolveMarket {
+            signer: p,
+            market: e.market,
+        }
+        .to_account_metas(None),
         data: settler::pm_amm::client::args::ResolveMarket {
             winning_side: settler::pm_amm::types::Side::No,
         }
         .data(),
     };
-    assert!(e.send(&p, ix).is_err(), "only the settler PDA is the authority");
+    assert!(
+        e.send(&p, ix).is_err(),
+        "only the settler PDA is the authority"
+    );
     assert!(!e.pm_market().resolved);
 }
 

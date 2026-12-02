@@ -1,0 +1,1505 @@
+{
+  "address": "CgUmirq6x7UarksmdamirY1x7JrVkcdKaFSwzNkT2Fh6",
+  "metadata": {
+    "name": "settler",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Bonded, dispute-windowed settlement for pm-AMM markets"
+  },
+  "instructions": [
+    {
+      "name": "dispute",
+      "docs": [
+        "Inside the dispute window anyone but the proposer may post a matching",
+        "bond and the opposite outcome."
+      ],
+      "discriminator": [
+        216,
+        92,
+        128,
+        146,
+        202,
+        85,
+        135,
+        73
+      ],
+      "accounts": [
+        {
+          "name": "disputer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  117,
+                  108,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "settlement",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  116,
+                  116,
+                  108,
+                  101,
+                  109,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  100,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "disputer_token",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "counter_outcome",
+          "type": {
+            "defined": {
+              "name": "Outcome"
+            }
+          }
+        },
+        {
+          "name": "counter_evidence_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "escalate_resolve",
+      "docs": [
+        "2-of-3 resolver set settles a disputed market, or one whose sources",
+        "disagree. In a dispute the winner takes both bonds."
+      ],
+      "discriminator": [
+        26,
+        12,
+        130,
+        94,
+        210,
+        40,
+        73,
+        21
+      ],
+      "accounts": [
+        {
+          "name": "resolver_a",
+          "signer": true
+        },
+        {
+          "name": "resolver_b",
+          "signer": true
+        },
+        {
+          "name": "rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  117,
+                  108,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "settlement",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  116,
+                  116,
+                  108,
+                  101,
+                  109,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market",
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  100,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposer_token",
+          "writable": true
+        },
+        {
+          "name": "disputer_token",
+          "docs": [
+            "Required when the settlement was disputed and the disputer wins."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        }
+      ],
+      "args": [
+        {
+          "name": "outcome",
+          "type": {
+            "defined": {
+              "name": "Outcome"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "finalize",
+      "docs": [
+        "Permissionless. After an undisputed window, with sources in agreement,",
+        "resolve the pm-AMM market and return the proposer's bond."
+      ],
+      "discriminator": [
+        171,
+        61,
+        218,
+        56,
+        127,
+        115,
+        12,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Anyone can crank a finalize."
+          ],
+          "signer": true
+        },
+        {
+          "name": "rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  117,
+                  108,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "settlement",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  116,
+                  116,
+                  108,
+                  101,
+                  109,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market",
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  100,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposer_token",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "propose",
+      "docs": [
+        "After expiry anyone may propose an outcome by posting the bond and",
+        "attesting to the two source prices behind it."
+      ],
+      "discriminator": [
+        93,
+        253,
+        82,
+        168,
+        118,
+        33,
+        102,
+        90
+      ],
+      "accounts": [
+        {
+          "name": "proposer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  117,
+                  108,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market",
+          "docs": [
+            "pm-AMM market: owner and discriminator are checked by the typed account."
+          ]
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "settlement",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  116,
+                  116,
+                  108,
+                  101,
+                  109,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  100,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposer_token",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "outcome",
+          "type": {
+            "defined": {
+              "name": "Outcome"
+            }
+          }
+        },
+        {
+          "name": "price_a_e6",
+          "type": "u64"
+        },
+        {
+          "name": "price_b_e6",
+          "type": "u64"
+        },
+        {
+          "name": "evidence_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "refund_stalled",
+      "docs": [
+        "Liveness escape hatch. If the resolver set never acts within the",
+        "timeout, return each bond to its owner and clear the settlement so a",
+        "fresh proposal can be made. Nobody is slashed."
+      ],
+      "discriminator": [
+        94,
+        57,
+        243,
+        77,
+        203,
+        229,
+        138,
+        12
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Anyone; receives the closed accounts' rent."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "rules",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  117,
+                  108,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "settlement",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  116,
+                  116,
+                  108,
+                  101,
+                  109,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  100,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "rules.pm_market",
+                "account": "MarketRules"
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposer_token",
+          "writable": true
+        },
+        {
+          "name": "disputer_token",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "register_market",
+      "docs": [
+        "Create the pm-AMM market (settler PDA as authority) and store its",
+        "immutable settlement rules."
+      ],
+      "discriminator": [
+        24,
+        163,
+        183,
+        185,
+        145,
+        243,
+        36,
+        146
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true,
+          "address": "5TcWbm5YGY7sB1hCuuswUhjKkG5Gxag3ERuxwBKoY1Gd"
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "PDA that owns every market; pays pm-AMM rent via the CPI, so it must hold lamports."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "yes_mint",
+          "writable": true
+        },
+        {
+          "name": "no_mint",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "yes_metadata",
+          "writable": true
+        },
+        {
+          "name": "no_metadata",
+          "writable": true
+        },
+        {
+          "name": "rules",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  117,
+                  108,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_metadata_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "rent",
+          "address": "SysvarRent111111111111111111111111111111111"
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "RegisterMarketArgs"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Market",
+      "discriminator": [
+        219,
+        190,
+        213,
+        55,
+        0,
+        227,
+        198,
+        154
+      ]
+    },
+    {
+      "name": "MarketRules",
+      "discriminator": [
+        39,
+        89,
+        237,
+        140,
+        225,
+        40,
+        239,
+        238
+      ]
+    },
+    {
+      "name": "Settlement",
+      "discriminator": [
+        55,
+        11,
+        219,
+        33,
+        36,
+        136,
+        40,
+        182
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotMarketCreator",
+      "msg": "Only the configured market creator may register markets"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidSources",
+      "msg": "Invalid rules: need 2-4 distinct sources"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidStrike",
+      "msg": "Invalid rules: strike must be positive"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidExpiry",
+      "msg": "Invalid rules: expiry must be in the future"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidBond",
+      "msg": "Invalid rules: bond must be positive"
+    },
+    {
+      "code": 6005,
+      "name": "InvalidDisputeWindow",
+      "msg": "Invalid rules: dispute window out of range"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidTolerance",
+      "msg": "Invalid rules: tolerance out of range"
+    },
+    {
+      "code": 6007,
+      "name": "InvalidResolverSet",
+      "msg": "Invalid rules: resolver set must be 3 distinct, non-default keys"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidUnderlying",
+      "msg": "Invalid rules: underlying symbol must be 1-16 ASCII characters"
+    },
+    {
+      "code": 6009,
+      "name": "NotExpired",
+      "msg": "Market has not expired yet"
+    },
+    {
+      "code": 6010,
+      "name": "AlreadyResolved",
+      "msg": "pm-AMM market is already resolved"
+    },
+    {
+      "code": 6011,
+      "name": "MarketMismatch",
+      "msg": "pm-AMM market does not match the rules account"
+    },
+    {
+      "code": 6012,
+      "name": "WrongMarketAuthority",
+      "msg": "Market authority is not the settler PDA"
+    },
+    {
+      "code": 6013,
+      "name": "WrongMint",
+      "msg": "Collateral mint does not match the rules"
+    },
+    {
+      "code": 6014,
+      "name": "WrongTokenOwner",
+      "msg": "Token account is not owned by the expected wallet"
+    },
+    {
+      "code": 6015,
+      "name": "InvalidPrice",
+      "msg": "Prices must be positive"
+    },
+    {
+      "code": 6016,
+      "name": "OutcomeMismatch",
+      "msg": "Proposed outcome contradicts the attested prices"
+    },
+    {
+      "code": 6017,
+      "name": "InvalidStatus",
+      "msg": "Settlement is not in the right state for this action"
+    },
+    {
+      "code": 6018,
+      "name": "DisputeWindowClosed",
+      "msg": "Dispute window is closed"
+    },
+    {
+      "code": 6019,
+      "name": "DisputeWindowOpen",
+      "msg": "Dispute window is still open"
+    },
+    {
+      "code": 6020,
+      "name": "SameOutcome",
+      "msg": "A dispute must propose the opposite outcome"
+    },
+    {
+      "code": 6021,
+      "name": "SelfDispute",
+      "msg": "The proposer cannot dispute their own proposal"
+    },
+    {
+      "code": 6022,
+      "name": "SourcesDisagree",
+      "msg": "Sources disagree beyond tolerance: only the resolver set can settle"
+    },
+    {
+      "code": 6023,
+      "name": "BadResolvers",
+      "msg": "Not a member of the resolver set, or signers are not distinct"
+    },
+    {
+      "code": 6024,
+      "name": "NotEscalatable",
+      "msg": "Escalation is not available for this settlement"
+    },
+    {
+      "code": 6025,
+      "name": "TimeoutNotElapsed",
+      "msg": "Escalation timeout has not elapsed"
+    },
+    {
+      "code": 6026,
+      "name": "MissingDisputerAccount",
+      "msg": "Missing the disputer's token account"
+    },
+    {
+      "code": 6027,
+      "name": "Overflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "Comparator",
+      "docs": [
+        "\"Above\": YES wins when the reference price is >= strike.",
+        "\"Below\": YES wins when the reference price is < strike."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Above"
+          },
+          {
+            "name": "Below"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Market",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "market_id",
+            "type": "u64"
+          },
+          {
+            "name": "collateral_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "no_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "l_zero",
+            "type": "u128"
+          },
+          {
+            "name": "reserve_yes",
+            "type": "u128"
+          },
+          {
+            "name": "reserve_no",
+            "type": "u128"
+          },
+          {
+            "name": "last_accrual_ts",
+            "type": "i64"
+          },
+          {
+            "name": "cum_yes_per_share",
+            "type": "u128"
+          },
+          {
+            "name": "cum_no_per_share",
+            "type": "u128"
+          },
+          {
+            "name": "total_yes_distributed",
+            "type": "u64"
+          },
+          {
+            "name": "total_no_distributed",
+            "type": "u64"
+          },
+          {
+            "name": "total_lp_shares",
+            "type": "u128"
+          },
+          {
+            "name": "resolved",
+            "type": "bool"
+          },
+          {
+            "name": "winning_side",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "initial_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "group",
+            "type": "pubkey"
+          },
+          {
+            "name": "unclaimed_excess_yes",
+            "type": "u64"
+          },
+          {
+            "name": "unclaimed_excess_no",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketRules",
+      "docs": [
+        "Immutable rules fixed when the market is created. No instruction writes to",
+        "this account after `register_market`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "docs": [
+              "Mint used for pm-AMM collateral AND for bonds."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "underlying",
+            "docs": [
+              "Underlying symbol, ASCII, zero padded (e.g. \"GOLD\")."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "strike_e6",
+            "docs": [
+              "Strike price scaled by 1e6."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "comparator",
+            "type": {
+              "defined": {
+                "name": "Comparator"
+              }
+            }
+          },
+          {
+            "name": "expiry_ts",
+            "type": "i64"
+          },
+          {
+            "name": "sources",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "SourceKind"
+                }
+              }
+            }
+          },
+          {
+            "name": "same_venue_only",
+            "docs": [
+              "True when no source is independent of Phoenix (shown as weaker assurance)."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "tolerance_bps",
+            "type": "u16"
+          },
+          {
+            "name": "dispute_window_secs",
+            "type": "i64"
+          },
+          {
+            "name": "bond_amount",
+            "type": "u64"
+          },
+          {
+            "name": "resolver_set",
+            "docs": [
+              "2-of-3 escalation signers."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                3
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Outcome",
+      "docs": [
+        "Which side of a binary market won. Mirrors pm-AMM's `Side`."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Yes"
+          },
+          {
+            "name": "No"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RegisterMarketArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_id",
+            "type": "u64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "initial_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "underlying",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "strike_e6",
+            "type": "u64"
+          },
+          {
+            "name": "comparator",
+            "type": {
+              "defined": {
+                "name": "Comparator"
+              }
+            }
+          },
+          {
+            "name": "sources",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "SourceKind"
+                }
+              }
+            }
+          },
+          {
+            "name": "tolerance_bps",
+            "type": "u16"
+          },
+          {
+            "name": "dispute_window_secs",
+            "type": "i64"
+          },
+          {
+            "name": "bond_amount",
+            "type": "u64"
+          },
+          {
+            "name": "resolver_set",
+            "type": {
+              "array": [
+                "pubkey",
+                3
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Settlement",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "outcome",
+            "type": {
+              "defined": {
+                "name": "Outcome"
+              }
+            }
+          },
+          {
+            "name": "price_a_e6",
+            "docs": [
+              "Two source prices (scaled 1e6) that the proposer attests to."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "price_b_e6",
+            "type": "u64"
+          },
+          {
+            "name": "sources_agree",
+            "docs": [
+              "Whether the two prices agree within the market's tolerance."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "evidence_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "proposed_at",
+            "type": "i64"
+          },
+          {
+            "name": "disputer",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "counter_outcome",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "Outcome"
+                }
+              }
+            }
+          },
+          {
+            "name": "counter_evidence_hash",
+            "type": {
+              "option": {
+                "array": [
+                  "u8",
+                  32
+                ]
+              }
+            }
+          },
+          {
+            "name": "disputed_at",
+            "type": "i64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "Status"
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SourceKind",
+      "docs": [
+        "Where a price used for settlement comes from."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "PhoenixMark"
+          },
+          {
+            "name": "PhoenixIndex"
+          },
+          {
+            "name": "PythPush"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Status",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Proposed"
+          },
+          {
+            "name": "Disputed"
+          },
+          {
+            "name": "Finalized"
+          },
+          {
+            "name": "Escalated"
+          }
+        ]
+      }
+    }
+  ]
+}

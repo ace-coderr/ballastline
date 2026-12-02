@@ -10,7 +10,10 @@ use solana_sdk::signature::Signer;
 fn register_makes_the_pda_the_market_authority_and_stores_rules() {
     let e = Env::new();
     let m = e.pm_market();
-    assert_eq!(m.authority, e.authority, "market.authority must be the settler PDA");
+    assert_eq!(
+        m.authority, e.authority,
+        "market.authority must be the settler PDA"
+    );
     assert!(!m.resolved);
     assert_eq!(m.end_ts, e.end_ts);
 
@@ -52,7 +55,10 @@ fn undisputed_proposal_finalizes_and_returns_the_bond() {
 
     // Too early: the dispute window is still open.
     let ix = e.finalize_ix(&p, &p);
-    assert!(e.send(&p, ix).is_err(), "finalize inside the window must fail");
+    assert!(
+        e.send(&p, ix).is_err(),
+        "finalize inside the window must fail"
+    );
     assert!(!e.pm_market().resolved);
 
     let t = e.now() + e.spec.dispute_window_secs;
@@ -70,7 +76,10 @@ fn undisputed_proposal_finalizes_and_returns_the_bond() {
 
 #[test]
 fn below_comparator_resolves_yes_when_price_is_under_the_strike() {
-    let mut e = Env::with_spec(Spec { comparator: Comparator::Below, ..Spec::default() });
+    let mut e = Env::with_spec(Spec {
+        comparator: Comparator::Below,
+        ..Spec::default()
+    });
     let proposer = e.user(100 * USDC);
     let p = proposer.pubkey();
     e.warp_past_expiry();
@@ -100,7 +109,11 @@ fn disputed_and_resolvers_side_with_the_proposer() {
     let s = e.settlement().unwrap();
     assert_eq!(s.status, Status::Disputed);
     assert_eq!(s.disputer, Some(d));
-    assert_eq!(e.balance(&e.bond_vault_pda()), 10 * USDC, "both bonds escrowed");
+    assert_eq!(
+        e.balance(&e.bond_vault_pda()),
+        10 * USDC,
+        "both bonds escrowed"
+    );
 
     // A disputed settlement can never be finalized permissionlessly.
     let t = e.now() + e.spec.dispute_window_secs;
@@ -115,7 +128,11 @@ fn disputed_and_resolvers_side_with_the_proposer() {
 
     assert!(e.pm_market().resolved);
     assert_eq!(e.pm_market().winning_side, 1);
-    assert_eq!(e.usdc_of(&p), 105 * USDC, "proposer wins the disputer's bond");
+    assert_eq!(
+        e.usdc_of(&p),
+        105 * USDC,
+        "proposer wins the disputer's bond"
+    );
     assert_eq!(e.usdc_of(&d), 95 * USDC, "disputer is slashed");
     assert_eq!(e.balance(&e.bond_vault_pda()), 0);
     assert_eq!(e.total_usdc(&universe), before, "bonds are conserved");
@@ -141,7 +158,11 @@ fn disputed_and_resolvers_side_with_the_disputer() {
     e.send(&ra, ix).expect("escalate");
 
     assert_eq!(e.pm_market().winning_side, 2, "stored as 2 = No");
-    assert_eq!(e.usdc_of(&d), 105 * USDC, "disputer wins the proposer's bond");
+    assert_eq!(
+        e.usdc_of(&d),
+        105 * USDC,
+        "disputer wins the proposer's bond"
+    );
     assert_eq!(e.usdc_of(&p), 95 * USDC);
     assert_eq!(e.total_usdc(&universe), before);
 }
@@ -160,7 +181,10 @@ fn disagreeing_sources_block_finalize_and_need_the_resolvers() {
     let t = e.now() + e.spec.dispute_window_secs + 10;
     e.warp_to(t);
     let ix = e.finalize_ix(&p, &p);
-    assert!(e.send(&p, ix).is_err(), "auto-finalize is disabled when sources disagree");
+    assert!(
+        e.send(&p, ix).is_err(),
+        "auto-finalize is disabled when sources disagree"
+    );
 
     let (ra, rb) = (e.resolvers[0].pubkey(), e.resolvers[1].pubkey());
     e.svm.airdrop(&ra, 1_000_000_000).unwrap();
@@ -168,7 +192,11 @@ fn disagreeing_sources_block_finalize_and_need_the_resolvers() {
     let ix = e.escalate_ix(&ra, &rb, Outcome::No, &p, None);
     e.send(&ra, ix).expect("escalate");
     assert_eq!(e.pm_market().winning_side, 2);
-    assert_eq!(e.usdc_of(&p), 100 * USDC, "proposer's bond returned, not slashed");
+    assert_eq!(
+        e.usdc_of(&p),
+        100 * USDC,
+        "proposer's bond returned, not slashed"
+    );
 }
 
 #[test]

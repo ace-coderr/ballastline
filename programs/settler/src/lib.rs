@@ -48,7 +48,11 @@ pub mod settler {
     pub fn register_market(ctx: Context<RegisterMarket>, args: RegisterMarketArgs) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         validate_rules(&args, now)?;
-        require_eq!(ctx.accounts.collateral_mint.decimals, 6, SettlerError::WrongMint);
+        require_eq!(
+            ctx.accounts.collateral_mint.decimals,
+            6,
+            SettlerError::WrongMint
+        );
 
         let seeds: &[&[&[u8]]] = &[&[AUTHORITY_SEED, &[ctx.bumps.authority]]];
         let cpi_accounts = pm_amm::cpi::accounts::InitializeMarket {
@@ -108,7 +112,10 @@ pub mod settler {
         let rules = &ctx.accounts.rules;
         let now = Clock::get()?.unix_timestamp;
         require!(now >= rules.expiry_ts, SettlerError::NotExpired);
-        require!(!ctx.accounts.pm_market.resolved, SettlerError::AlreadyResolved);
+        require!(
+            !ctx.accounts.pm_market.resolved,
+            SettlerError::AlreadyResolved
+        );
         require!(price_a_e6 > 0 && price_b_e6 > 0, SettlerError::InvalidPrice);
 
         let agree = sources_agree(price_a_e6, price_b_e6, rules.tolerance_bps)?;
@@ -159,7 +166,11 @@ pub mod settler {
             .ok_or(SettlerError::Overflow)?;
         require!(now < window_end, SettlerError::DisputeWindowClosed);
         require!(counter_outcome != s.outcome, SettlerError::SameOutcome);
-        require_keys_neq!(ctx.accounts.disputer.key(), s.proposer, SettlerError::SelfDispute);
+        require_keys_neq!(
+            ctx.accounts.disputer.key(),
+            s.proposer,
+            SettlerError::SelfDispute
+        );
 
         s.status = Status::Disputed;
         s.disputer = Some(ctx.accounts.disputer.key());
@@ -189,7 +200,10 @@ pub mod settler {
             .checked_add(rules.dispute_window_secs)
             .ok_or(SettlerError::Overflow)?;
         require!(now >= window_end, SettlerError::DisputeWindowOpen);
-        require!(!ctx.accounts.pm_market.resolved, SettlerError::AlreadyResolved);
+        require!(
+            !ctx.accounts.pm_market.resolved,
+            SettlerError::AlreadyResolved
+        );
 
         // State first, then the external calls (checks-effects-interactions).
         s.status = Status::Finalized;
@@ -223,7 +237,10 @@ pub mod settler {
             rules.resolver_set.contains(&a) && rules.resolver_set.contains(&b),
             SettlerError::BadResolvers
         );
-        require!(!ctx.accounts.pm_market.resolved, SettlerError::AlreadyResolved);
+        require!(
+            !ctx.accounts.pm_market.resolved,
+            SettlerError::AlreadyResolved
+        );
 
         let s = &mut ctx.accounts.settlement;
         let vault_balance = ctx.accounts.bond_vault.amount;
@@ -292,7 +309,9 @@ pub mod settler {
             Status::Proposed if !s.sources_agree => s.proposed_at,
             _ => return err!(SettlerError::NotEscalatable),
         };
-        let deadline = started.checked_add(ESCALATION_TIMEOUT_SECS).ok_or(SettlerError::Overflow)?;
+        let deadline = started
+            .checked_add(ESCALATION_TIMEOUT_SECS)
+            .ok_or(SettlerError::Overflow)?;
         require!(now >= deadline, SettlerError::TimeoutNotElapsed);
 
         let bond = ctx.accounts.rules.bond_amount;
@@ -370,7 +389,10 @@ fn validate_rules(args: &RegisterMarketArgs, now: i64) -> Result<()> {
     require!((2..=MAX_SOURCES).contains(&n), SettlerError::InvalidSources);
     for i in 0..n {
         for j in (i + 1)..n {
-            require!(args.sources[i] != args.sources[j], SettlerError::InvalidSources);
+            require!(
+                args.sources[i] != args.sources[j],
+                SettlerError::InvalidSources
+            );
         }
     }
     require!(args.strike_e6 > 0, SettlerError::InvalidStrike);
@@ -386,16 +408,15 @@ fn validate_rules(args: &RegisterMarketArgs, now: i64) -> Result<()> {
     );
     let r = &args.resolver_set;
     require!(
-        r.iter().all(|k| *k != Pubkey::default())
-            && r[0] != r[1]
-            && r[0] != r[2]
-            && r[1] != r[2],
+        r.iter().all(|k| *k != Pubkey::default()) && r[0] != r[1] && r[0] != r[2] && r[1] != r[2],
         SettlerError::InvalidResolverSet
     );
     let sym = &args.underlying;
     let len = sym.iter().position(|c| *c == 0).unwrap_or(sym.len());
     require!(
-        len >= 1 && sym[..len].iter().all(|c| c.is_ascii_graphic()) && sym[len..].iter().all(|c| *c == 0),
+        len >= 1
+            && sym[..len].iter().all(|c| c.is_ascii_graphic())
+            && sym[len..].iter().all(|c| *c == 0),
         SettlerError::InvalidUnderlying
     );
     Ok(())
@@ -751,16 +772,31 @@ mod tests {
     #[test]
     fn outcome_follows_comparator_and_boundary_rules() {
         let above = rules(100_000_000, Comparator::Above);
-        assert_eq!(compute_outcome(&above, 100_000_000, 100_000_000).unwrap(), Outcome::Yes);
-        assert_eq!(compute_outcome(&above, 99_999_999, 99_999_999).unwrap(), Outcome::No);
+        assert_eq!(
+            compute_outcome(&above, 100_000_000, 100_000_000).unwrap(),
+            Outcome::Yes
+        );
+        assert_eq!(
+            compute_outcome(&above, 99_999_999, 99_999_999).unwrap(),
+            Outcome::No
+        );
         let below = rules(100_000_000, Comparator::Below);
-        assert_eq!(compute_outcome(&below, 100_000_000, 100_000_000).unwrap(), Outcome::No);
-        assert_eq!(compute_outcome(&below, 99_999_999, 99_999_999).unwrap(), Outcome::Yes);
+        assert_eq!(
+            compute_outcome(&below, 100_000_000, 100_000_000).unwrap(),
+            Outcome::No
+        );
+        assert_eq!(
+            compute_outcome(&below, 99_999_999, 99_999_999).unwrap(),
+            Outcome::Yes
+        );
     }
 
     #[test]
     fn outcome_average_does_not_overflow() {
         let above = rules(u64::MAX, Comparator::Above);
-        assert_eq!(compute_outcome(&above, u64::MAX, u64::MAX).unwrap(), Outcome::Yes);
+        assert_eq!(
+            compute_outcome(&above, u64::MAX, u64::MAX).unwrap(),
+            Outcome::Yes
+        );
     }
 }
