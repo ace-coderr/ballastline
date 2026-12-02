@@ -1,6 +1,6 @@
 # Ballastline
 
-A capped-loss hedging desk on Solana. Describe a real-world price exposure (fuel, gold, silver, copper, or SOL income) and Ballastline turns it into a ladder of prediction-market protection tickets. Each ticket's maximum loss is the premium, fixed up front, so nothing can be liquidated.
+A capped-loss hedging desk on Solana. Describe a real-world price exposure (fuel, gold, copper, or SOL income) and Ballastline turns it into a ladder of prediction-market protection tickets. Each ticket's maximum loss is the premium, fixed up front, so nothing can be liquidated.
 
 > **Devnet only.** Every transaction uses Solana devnet and mock USDC. The only mainnet access is read-only Phoenix and Pyth data.
 

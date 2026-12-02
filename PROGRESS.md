@@ -99,7 +99,9 @@ Docs: https://docs.phoenix.trade/llms.txt. Rise SDK `@ellipsis-labs/rise` 0.11.1
 ## Decisions
 
 1. **Devnet-only confirmed by user (2026-12-02).** Accepted trade-off: weaker score on the pm-AMM bounty's "traction" criterion. README and SUBMISSION.md must say plainly that all activity is devnet / mock USDC.
-2. Second settlement source: SOL and GOLD use Phoenix mark + Pyth push account (two independent sources). WTIOIL, COPPER, SILVER have no fresh Pyth push feed, so they use Phoenix mark + Phoenix index/spot price, labelled in the Settlement Court as "same-venue sources, weaker assurance". Re-check for a Pyth WTI/copper feed during Step 3.
+2. Second settlement source: SOL and GOLD use Phoenix mark + Pyth push account (two independent sources). WTIOIL and COPPER have no fresh Pyth push feed, so they use Phoenix mark + Phoenix index/spot price, labelled in the Settlement Court as "same-venue sources, weaker assurance". Re-check for a Pyth WTI/copper feed during Step 3.
+3. **Silver is dropped** (user decision): the only Pyth XAG/USD push feed is stale (July 2026). Reinstate only if a fresh feed is found.
+4. License: MIT.
 
 ## Fallbacks applied
 
