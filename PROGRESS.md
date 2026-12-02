@@ -200,3 +200,24 @@ Wallets (public keys; secrets are in `~/.ballastline/keys` in WSL, never in the 
 | demo trader                          | `APHjbHcvNgMkh8m5p1drDDVoxeAobZ9RzTdpcH6ZdtyH` | no                    |
 
 Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-only sources, shown as the weaker pair).
+
+## Session log: workflows, freshness, dispute demo, web app (2026-12-02)
+
+**Done**
+
+1. `factory.yml` and `settle.yml` triggered by hand and green in GitHub Actions. First run failed (both): GitHub passes an empty string for a missing optional secret and the code treated it as set; fixed with `||`.
+2. Factory recycling: reclaims expired liquidity first (recovered $360 from 18 markets in one run), keeps at most 2 ladders live, asks the official pm-AMM faucet once (single wallet, no rotation) only when short, refuses early when devnet SOL is too low, skips closed or soon-closing commodity markets.
+3. Source freshness: a price counts only if its own timestamp lies within [expiry - max age, expiry + 30 min] (Phoenix 2 min, Pyth 5 min before expiry). Handles weekends and closed gaps because the test uses the price's timestamp, not the read time. On-chain `sources_fresh` flag on `propose`; stale or disagreeing sources disable auto-finalize and send the market to the 2-of-3 resolver set. Evidence v2 lists each source's age and whether it counted. Program upgraded in place on devnet (same program id); 48 Rust tests, 81 engine tests.
+4. Real dispute + escalation on devnet recorded in `docs/lifecycle.md`: honest proposer +$1, deliberately wrong disputer -$1, total conserved, vault empty, 2 of 3 resolvers signed.
+5. Pre-push hook (`.githooks/pre-push`, installed by `pnpm install`): prettier, eslint, typecheck and `cargo fmt --check`. It caught one real failure on its first run.
+6. Web app (`apps/web`): design tokens in one file plus a thin component layer; hash routing; wallet adapter (Phantom, Solflare) plus a clearly labelled in-browser Devnet Test Wallet; pages Home, Hedge Builder, Ladder Markets, Settlement Court. **Hedge Builder bought real protection in the browser on devnet** (see `docs/lifecycle.md`).
+
+**Problems found (for AUDIT.md)**
+
+- GitHub's cron never fired in 4+ hours; only manual dispatches ran. Fix: each factory run now starts a settlement watcher (workflow_dispatch with `watch_minutes`, checks every 45s for the ladder's lifetime, publishes evidence as it goes). The cron stays as a backstop. Ladders longer than about 5.5 hours (the weekly SOL ladder) still depend on the cron or a manual run.
+- CI went red twice: Prettier on `PROGRESS.md`, then `cargo fmt` on new Rust tests. Both fixed; the hook now covers both.
+- Browser: public devnet RPC rate-limited the page (hundreds of 429s) until reads were batched with `getMultipleAccounts` and limited to recent markets. `@anchor-lang/core` needs different imports in Node and in the browser; one shim handles both. The `Buffer` polyfill must load before everything else. The wallet adapter's connect must always emit its event.
+- Old-layout settlement accounts (from before the freshness flag) cannot be decoded; the court labels them "older settlement format".
+- Devnet SOL is the scarce resource: a program upgrade needs a 1.1 SOL buffer (refunded), each market costs about 0.035 SOL. Deployer holds about 0.5 SOL.
+
+**Not built yet:** Exposure Profiler, Perp Lens, Portfolio, Underwriter Desk, Agent Access pages; MCP server and x402; AUDIT.md; full README and SUBMISSION.md; GitHub Pages deploy of the new app not yet checked live; Phantom/Solflare extension test.
