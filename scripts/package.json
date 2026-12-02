@@ -2,5 +2,18 @@
   "name": "@ballastline/scripts",
   "version": "0.1.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@ballastline/engine": "workspace:^",
+    "@solana/spl-token": "0.4",
+    "@solana/web3.js": "1.98.4",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "typescript": "5"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
 }
