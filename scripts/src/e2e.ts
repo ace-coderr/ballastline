@@ -44,7 +44,7 @@ import {
   type Ticket,
 } from "@ballastline/engine";
 import { createLadder } from "./ladder-factory";
-import { connection, keyFromEnvOrFile, loadOrCreateKey, sendTx, sol } from "./lib";
+import { connection, keyFromEnvOrFile, loadOrCreateKey, sendTx, sendVersioned, sol } from "./lib";
 import { finalizeIfDue, proposeIfDue } from "./settle";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -73,7 +73,11 @@ async function fund(
   const solBal = await conn.getBalance(to);
   if (solBal < wantSolLamports) {
     ixs.push(
-      SystemProgram.transfer({ fromPubkey: from.publicKey, toPubkey: to, lamports: wantSolLamports - solBal }),
+      SystemProgram.transfer({
+        fromPubkey: from.publicKey,
+        toPubkey: to,
+        lamports: wantSolLamports - solBal,
+      }),
     );
   }
   const have = await usdcOf(conn, to);
@@ -98,6 +102,41 @@ async function fund(
   if (ixs.length) await sendTx(conn, from, ixs);
 }
 
+/** The live GOLD ladder with the most funded rungs that still has time to trade. */
+async function pickExistingLadder(conn: Connection) {
+  const now = Math.floor(Date.now() / 1000);
+  const groups = new Map<number, MarketRulesView[]>();
+  for (const r of await listMarketRules(conn)) {
+    if (r.underlying !== "GOLD" || r.expiryTs < now + 150) continue;
+    groups.set(r.expiryTs, [...(groups.get(r.expiryTs) ?? []), r]);
+  }
+  let best: MarketRulesView[] = [];
+  for (const g of groups.values()) {
+    const funded: MarketRulesView[] = [];
+    for (const r of g) {
+      const st = await fetchPmMarket(conn, r.pmMarket);
+      if (st && st.lZero > 0) funded.push(r);
+    }
+    if (funded.length > best.length) best = funded;
+  }
+  if (best.length < 4)
+    throw new Error("No live ladder with at least four funded rungs; run without E2E_REUSE");
+  const spot = (await new PhoenixClient().markPrice("GOLD")).value;
+  return {
+    spot,
+    sigmaHorizon: 0,
+    expiryTs: best[0]!.expiryTs,
+    markets: best
+      .map((r) => ({
+        address: r.pmMarket,
+        strike: Number(r.strikeE6) / 1e6,
+        initialYesBps: 0,
+        registerSig: "",
+      }))
+      .sort((a, b) => a.strike - b.strike),
+  };
+}
+
 async function main() {
   const conn = connection();
   const deployer = keyFromEnvOrFile("deployer"); // also the liquidity provider
@@ -112,7 +151,9 @@ async function main() {
   const startedAt = new Date().toISOString();
   say(`## Run ${startedAt}`);
   say();
-  say(`Wallets: trader \`${trader.publicKey.toBase58()}\`, proposer bot \`${bot.publicKey.toBase58()}\`, liquidity provider \`${deployer.publicKey.toBase58()}\`.`);
+  say(
+    `Wallets: trader \`${trader.publicKey.toBase58()}\`, proposer bot \`${bot.publicKey.toBase58()}\`, liquidity provider \`${deployer.publicKey.toBase58()}\`.`,
+  );
 
   // 0. Fund the demo wallets from the deployer (devnet SOL and mock USDC only).
   await fund(conn, deployer, trader.publicKey, 150_000_000, usdcToRaw("60"));
@@ -133,22 +174,28 @@ async function main() {
 
   // 2. Build a short-dated ladder through the factory.
   say(`### 2. Ladder`);
-  const ladder = await createLadder(conn, factory, deployer, {
-    underlying: "GOLD",
-    expiresInSecs: 600,
-    rungs: 7,
-    seedUsdc: "60",
-    disputeWindowSecs: 90,
-    bondUsdc: "1",
-    toleranceBps: 100,
-    resolvers,
-  });
+  // E2E_REUSE=1 picks an already-created live ladder (saves devnet SOL and mock USDC).
+  const ladder = process.env.E2E_REUSE
+    ? await pickExistingLadder(conn)
+    : await createLadder(conn, factory, deployer, {
+        underlying: "GOLD",
+        expiresInSecs: 600,
+        rungs: 7,
+        seedUsdc: "40",
+        disputeWindowSecs: 90,
+        bondUsdc: "1",
+        toleranceBps: 100,
+        resolvers,
+      });
   say(
     `Expiry ${new Date(ladder.expiryTs * 1000).toISOString()}. Spot at creation $${ladder.spot}. Rungs: ${ladder.markets
       .map((m) => `${m.strike} (${explorerAddress(m.address.toBase58())})`)
       .join(", ")}`,
   );
-  for (const m of ladder.markets) say(`- ${m.strike}: ${link("register", m.registerSig)}`);
+  for (const m of ladder.markets)
+    say(
+      `- ${m.strike}: ${m.registerSig ? link("register", m.registerSig) : explorerAddress(m.address.toBase58())}`,
+    );
 
   // 3. Quote and solve.
   say(`### 3. Quote`);
@@ -182,7 +229,9 @@ async function main() {
     slippageBps: 300,
   };
   let plan = solveLadder(req);
-  say(`Model plan: ${plan.tickets.length} tickets, max cost $${rawToUsdc(plan.maxCostRaw)}, max payout $${rawToUsdc(plan.maxPayoutRaw)}.`);
+  say(
+    `Model plan: ${plan.tickets.length} tickets, max cost $${rawToUsdc(plan.maxCostRaw)}, max payout $${rawToUsdc(plan.maxPayoutRaw)}.`,
+  );
 
   // Replace model numbers with exact on-chain simulation (the real quote).
   const refined: Ticket[] = [];
@@ -221,7 +270,7 @@ async function main() {
 
   // 4. Buy: one wallet signature set, as few transactions as fit.
   say(`### 4. Buy protection`);
-  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
+  const { blockhash } = await conn.getLatestBlockhash();
   const groups = [];
   for (const t of plan.tickets) {
     const st = states.get(t.marketId)!;
@@ -243,15 +292,15 @@ async function main() {
   const buySigs: string[] = [];
   for (const tx of txs) {
     tx.sign([trader]);
-    const sig = await conn.sendTransaction(tx, { maxRetries: 3 });
-    await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-    console.log(`  tx ${sig}\n     ${explorerTx(sig)}`);
+    const sig = await sendVersioned(conn, tx);
     buySigs.push(sig);
     say(`- ${link("buy transaction", sig)}`);
   }
   const traderUsdcAfterBuy = await usdcOf(conn, trader.publicKey);
   const premium = traderUsdcStart - traderUsdcAfterBuy;
-  say(`Premium actually paid: $${rawToUsdc(premium)} (quoted max cost $${rawToUsdc(plan.maxCostRaw)}).`);
+  say(
+    `Premium actually paid: $${rawToUsdc(premium)} (quoted max cost $${rawToUsdc(plan.maxCostRaw)}).`,
+  );
 
   // 5. Wait for expiry.
   say(`### 5. Expiry`);
@@ -264,8 +313,8 @@ async function main() {
 
   // 6. Settle the markets the trader holds tickets in.
   say(`### 6. Propose`);
-  const ticketRules: MarketRulesView[] = plan.tickets.map(
-    (t) => rulesAll.find((r) => r.pmMarket.toBase58() === t.marketId)!,
+  const ticketRules: MarketRulesView[] = plan.tickets.map((t) =>
+    rulesAll.find((r) => r.pmMarket.toBase58() === t.marketId)!,
   );
   const proposeSigs = new Map<string, string>();
   for (const r of ticketRules) {
@@ -274,14 +323,18 @@ async function main() {
     if (sig) {
       proposeSigs.set(r.pmMarket.toBase58(), sig);
       const s = await fetchSettlement(conn, r.pmMarket);
-      say(`- ${Number(r.strikeE6) / 1e6}: ${s?.outcome.toUpperCase()} proposed, prices ${Number(s?.priceAE6) / 1e6} / ${Number(s?.priceBE6) / 1e6}, evidence hash \`${s?.evidenceHashHex}\` ${link("propose", sig)}`);
+      say(
+        `- ${Number(r.strikeE6) / 1e6}: ${s?.outcome.toUpperCase()} proposed, prices ${Number(s?.priceAE6) / 1e6} / ${Number(s?.priceBE6) / 1e6}, evidence hash \`${s?.evidenceHashHex}\` ${link("propose", sig)}`,
+      );
     }
   }
 
   // 7. Wait out the dispute window, then finalize.
   say(`### 7. Finalize`);
   const lastProposal = Math.max(
-    ...(await Promise.all(ticketRules.map(async (r) => (await fetchSettlement(conn, r.pmMarket))?.proposedAt ?? 0))),
+    ...(await Promise.all(
+      ticketRules.map(async (r) => (await fetchSettlement(conn, r.pmMarket))?.proposedAt ?? 0),
+    )),
   );
   while (Math.floor(Date.now() / 1000) < lastProposal + 90 + 8) {
     const left = lastProposal + 98 - Math.floor(Date.now() / 1000);
@@ -292,7 +345,9 @@ async function main() {
   for (const r of ticketRules) {
     const sig = await finalizeIfDue(conn, bot, r.pmMarket, r);
     const pm = await fetchPmMarket(conn, r.pmMarket);
-    say(`- ${Number(r.strikeE6) / 1e6}: resolved=${pm?.resolved} winner=${pm?.winningSide === 1 ? "YES" : pm?.winningSide === 2 ? "NO" : "?"} ${sig ? link("finalize", sig) : ""}`);
+    say(
+      `- ${Number(r.strikeE6) / 1e6}: resolved=${pm?.resolved} winner=${pm?.winningSide === 1 ? "YES" : pm?.winningSide === 2 ? "NO" : "?"} ${sig ? link("finalize", sig) : ""}`,
+    );
   }
 
   // 8. Claim.
@@ -302,7 +357,10 @@ async function main() {
     const st = (await fetchPmMarket(conn, new PublicKey(t.marketId)))!;
     if (!st.resolved) continue;
     const winMint = st.winningSide === 1 ? st.yesMint : st.noMint;
-    const bal = await tokenBalance(conn, getAssociatedTokenAddressSync(winMint, trader.publicKey, true));
+    const bal = await tokenBalance(
+      conn,
+      getAssociatedTokenAddressSync(winMint, trader.publicKey, true),
+    );
     if (bal === 0n) {
       say(`- ${t.strike}: ticket did not pay (price finished below the strike).`);
       continue;
@@ -315,8 +373,12 @@ async function main() {
   const traderEnd = await usdcOf(conn, trader.publicKey);
   say();
   say(`### Result`);
-  say(`Premium paid $${rawToUsdc(premium)}; paid out $${rawToUsdc(traderEnd - traderUsdcAfterBuy)}; net on the hedge $${rawToUsdc(traderEnd - traderUsdcStart > 0n ? traderEnd - traderUsdcStart : 0n)}${traderEnd < traderUsdcStart ? ` (loss of $${rawToUsdc(traderUsdcStart - traderEnd)}, which can never exceed the premium)` : " (gain)"}.`);
-  say(`Final spot $${(await phoenix.markPrice("GOLD")).value} (Phoenix mark, ${new Date().toISOString()}).`);
+  say(
+    `Premium paid $${rawToUsdc(premium)}; paid out $${rawToUsdc(traderEnd - traderUsdcAfterBuy)}; net on the hedge $${rawToUsdc(traderEnd - traderUsdcStart > 0n ? traderEnd - traderUsdcStart : 0n)}${traderEnd < traderUsdcStart ? ` (loss of $${rawToUsdc(traderUsdcStart - traderEnd)}, which can never exceed the premium)` : " (gain)"}.`,
+  );
+  say(
+    `Final spot $${(await phoenix.markPrice("GOLD")).value} (Phoenix mark, ${new Date().toISOString()}).`,
+  );
   say(`Deployer SOL left: ${sol(await conn.getBalance(deployer.publicKey))}.`);
   say();
 

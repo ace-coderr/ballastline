@@ -8,7 +8,7 @@ import {
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
-import { Keypair, PublicKey, type Connection } from "@solana/web3.js";
+import { Keypair, PublicKey, SystemProgram, type Connection } from "@solana/web3.js";
 import {
   buildDepositIx,
   buildRegisterMarketIx,
@@ -45,7 +45,10 @@ export interface LadderResult {
   expiryTs: number;
 }
 
-const NICE = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+const NICE = [
+  0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500,
+  1000,
+];
 const niceStep = (x: number) => NICE.find((n) => n >= x) ?? NICE[NICE.length - 1]!;
 
 /** Hourly log-return standard deviation from real Phoenix 1h mark candles. */
@@ -79,7 +82,10 @@ export async function createLadder(
   // Strikes centred on spot, spaced by `step` (rounded to a nice number).
   const centre = Math.round(spot / step) * step;
   const half = Math.floor(spec.rungs / 2);
-  const strikes = Array.from({ length: spec.rungs }, (_, i) => +(centre + (i - half) * step).toFixed(6));
+  const strikes = Array.from(
+    { length: spec.rungs },
+    (_, i) => +(centre + (i - half) * step).toFixed(6),
+  );
 
   const expiryTs = Math.floor(Date.now() / 1000) + spec.expiresInSecs;
   const authority = settlerAuthorityPda();
@@ -87,6 +93,20 @@ export async function createLadder(
     `Ladder ${spec.underlying}: spot ${spot}, hourly vol ${(sigmaH * 100).toFixed(3)}%, ` +
       `horizon sigma ${(sigmaT * 100).toFixed(3)}% (${(spot * sigmaT).toFixed(4)} USD), step ${step}`,
   );
+
+  // The settler PDA pays pm-AMM rent for every market (about 0.035 SOL each, mostly
+  // Metaplex metadata). Top it up from the liquidity provider before starting.
+  const needLamports = Math.ceil(spec.rungs * 40_000_000 + 20_000_000);
+  const have = await conn.getBalance(authority);
+  if (have < needLamports) {
+    await sendTx(conn, lp, [
+      SystemProgram.transfer({
+        fromPubkey: lp.publicKey,
+        toPubkey: authority,
+        lamports: needLamports - have,
+      }),
+    ]);
+  }
 
   // The PDA needs a USDC token account before anyone can trade (creator fee).
   await sendTx(conn, factory, [
@@ -132,7 +152,8 @@ export async function createLadder(
       market: state,
       amountRaw: usdcToRaw(spec.seedUsdc),
     });
-    await sendTx(conn, lp, [dep], [], 600_000);
+    // The first deposit runs pm-AMM's curve maths and needs the full compute budget.
+    await sendTx(conn, lp, [dep], [], 1_400_000);
     out.push({ address: market, strike, initialYesBps: bps, registerSig });
   }
   return { spot, sigmaHorizon: sigmaT, markets: out, expiryTs };

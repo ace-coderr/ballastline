@@ -79,7 +79,9 @@ async function main() {
   const bot = keyFromEnvOrFile("settle-bot", "SETTLE_BOT_KEY");
   const only = process.argv[2];
   const all = only
-    ? [await fetchMarketRules(conn, new PublicKey(only))].filter((r): r is MarketRulesView => r !== null)
+    ? [await fetchMarketRules(conn, new PublicKey(only))].filter(
+        (r): r is MarketRulesView => r !== null,
+      )
     : await listMarketRules(conn);
   console.log(`${all.length} market(s) registered`);
   for (const rules of all) {

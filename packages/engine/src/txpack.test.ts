@@ -12,7 +12,11 @@ function bigIx(n: number): TransactionInstruction {
     isSigner: false,
     isWritable: true,
   }));
-  return { programId: SystemProgram.programId, keys, data: Buffer.alloc(24, 7) } as TransactionInstruction;
+  return {
+    programId: SystemProgram.programId,
+    keys,
+    data: Buffer.alloc(24, 7),
+  } as TransactionInstruction;
 }
 
 describe("packTransactions", () => {
@@ -51,7 +55,9 @@ describe("packTransactions", () => {
     const a = bigIx(5);
     const b = bigIx(5);
     const txs = packTransactions({ payer, blockhash, groups: [[a], [b]] });
-    const order = txs.flatMap((t) => t.message.compiledInstructions).filter((ci) => ci.data.length === 24);
+    const order = txs
+      .flatMap((t) => t.message.compiledInstructions)
+      .filter((ci) => ci.data.length === 24);
     expect(order).toHaveLength(2);
   });
 });

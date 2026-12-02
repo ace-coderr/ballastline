@@ -10,6 +10,7 @@ export * from "./chain/constants";
 export * from "./chain/settler";
 export * from "./chain/settlement";
 export * from "./chain/pmamm";
+export * from "./chain/pmamm-lp";
 export * from "./data/sourced";
 export * from "./data/phoenix";
 export * from "./data/pyth";

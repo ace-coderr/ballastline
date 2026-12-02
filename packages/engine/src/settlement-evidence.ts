@@ -36,7 +36,8 @@ export function outcomeFor(
   b: bigint,
 ): Outcome {
   const reference = (a + b) / 2n;
-  const yes = rules.comparator === "above" ? reference >= rules.strikeE6 : reference < rules.strikeE6;
+  const yes =
+    rules.comparator === "above" ? reference >= rules.strikeE6 : reference < rules.strikeE6;
   return yes ? "yes" : "no";
 }
 
@@ -103,11 +104,15 @@ export async function collectEvidence(opts: {
   const outcome = outcomeFor(rules, a, b);
   const warnings: string[] = [];
   for (const r of read) {
-    if (r.stale) warnings.push(`${r.source} is stale (as of ${r.asOf}); the two sources are a weaker pair.`);
+    if (r.stale)
+      warnings.push(`${r.source} is stale (as of ${r.asOf}); the two sources are a weaker pair.`);
     const lag = (Date.parse(r.asOf) / 1000 - rules.expiryTs) / 60;
     if (lag < -15) warnings.push(`${r.source} predates expiry by ${(-lag).toFixed(0)} minutes.`);
   }
-  if (!agree) warnings.push("Sources disagree beyond tolerance: only the resolver set can settle this market.");
+  if (!agree)
+    warnings.push(
+      "Sources disagree beyond tolerance: only the resolver set can settle this market.",
+    );
   const sources: EvidenceSource[] = read.map(({ stale: _stale, ...s }) => s);
   const snapshot: EvidenceSnapshot = {
     version: 1,
@@ -122,5 +127,13 @@ export async function collectEvidence(opts: {
     sourcesAgree: agree,
     outcome,
   };
-  return { snapshot, hashed: hashEvidence(snapshot), priceAE6: a, priceBE6: b, outcome, sourcesAgree: agree, warnings };
+  return {
+    snapshot,
+    hashed: hashEvidence(snapshot),
+    priceAE6: a,
+    priceBE6: b,
+    outcome,
+    sourcesAgree: agree,
+    warnings,
+  };
 }

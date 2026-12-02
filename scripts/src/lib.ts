@@ -4,7 +4,7 @@ import {
   Keypair,
   PublicKey,
   Transaction,
-  sendAndConfirmTransaction,
+  type VersionedTransaction,
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,8 +19,31 @@ import { DEVNET_RPC, explorerTx } from "@ballastline/engine";
  */
 export const KEYS_DIR = process.env.BALLASTLINE_KEYS ?? join(homedir(), ".ballastline", "keys");
 
+const sleepMs = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Public devnet RPC rate-limits hard. Retry 429s and network blips with backoff. */
+const retryingFetch: typeof fetch = async (input, init) => {
+  let delay = 600;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(input, init);
+      if (res.status !== 429 && res.status < 500) return res;
+      if (attempt >= 9) return res;
+    } catch (e) {
+      if (attempt >= 9) throw e;
+    }
+    await sleepMs(delay);
+    delay = Math.min(delay * 2, 8000);
+  }
+};
+
 export const connection = () =>
-  new Connection(process.env.DEVNET_RPC_URL ?? DEVNET_RPC, "confirmed");
+  new Connection(process.env.DEVNET_RPC_URL ?? DEVNET_RPC, {
+    commitment: "confirmed",
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    fetch: retryingFetch as any,
+    disableRetryOnRateLimit: true,
+  });
 
 /** Load a keypair from env var `<ENV>` (JSON array) if set, else from KEYS_DIR/<name>.json. */
 export function keyFromEnvOrFile(name: string, envVar?: string): Keypair {
@@ -41,6 +64,20 @@ export function loadOrCreateKey(name: string): Keypair {
   return keyFromEnvOrFile(name);
 }
 
+/** Poll for confirmation (no websocket): robust against RPC rate limits. */
+export async function confirmBySignature(conn: Connection, sig: string, timeoutMs = 90_000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const { value } = await conn.getSignatureStatuses([sig]);
+    const st = value[0];
+    if (st?.err) throw new Error(`Transaction ${sig} failed: ${JSON.stringify(st.err)}`);
+    if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized"))
+      return;
+    await sleepMs(1500);
+  }
+  throw new Error(`Timed out confirming ${sig}`);
+}
+
 export async function sendTx(
   conn: Connection,
   payer: Keypair,
@@ -52,10 +89,22 @@ export async function sendTx(
     ComputeBudgetProgram.setComputeUnitLimit({ units: computeUnits }),
     ...ixs,
   );
-  const sig = await sendAndConfirmTransaction(conn, tx, [payer, ...extraSigners], {
-    commitment: "confirmed",
-  });
-  console.log(`  tx ${sig}\n     ${explorerTx(sig)}`);
+  tx.feePayer = payer.publicKey;
+  tx.recentBlockhash = (await conn.getLatestBlockhash()).blockhash;
+  tx.sign(payer, ...extraSigners);
+  const sig = await conn.sendRawTransaction(tx.serialize(), { maxRetries: 3 });
+  await confirmBySignature(conn, sig);
+  console.log(`  tx ${sig}
+     ${explorerTx(sig)}`);
+  await sleepMs(300);
+  return sig;
+}
+
+export async function sendVersioned(conn: Connection, tx: VersionedTransaction): Promise<string> {
+  const sig = await conn.sendRawTransaction(tx.serialize(), { maxRetries: 3 });
+  await confirmBySignature(conn, sig);
+  console.log(`  tx ${sig}
+     ${explorerTx(sig)}`);
   return sig;
 }
 

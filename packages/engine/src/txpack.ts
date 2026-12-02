@@ -36,7 +36,12 @@ function compile(
 }
 
 /** A transaction fits if it compiles (account limits) and serialises within the byte limit. */
-function fits(payer: PublicKey, blockhash: string, ixs: TransactionInstruction[], units: number): boolean {
+function fits(
+  payer: PublicKey,
+  blockhash: string,
+  ixs: TransactionInstruction[],
+  units: number,
+): boolean {
   try {
     return compile(payer, blockhash, ixs, units).serialize().length <= MAX_TX_BYTES;
   } catch {

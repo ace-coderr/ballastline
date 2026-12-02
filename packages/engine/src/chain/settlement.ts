@@ -1,6 +1,11 @@
 /** Instruction builders and readers for the settlement phase (propose -> finalize). */
 import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { PublicKey, SystemProgram, type Connection, type TransactionInstruction } from "@solana/web3.js";
+import {
+  PublicKey,
+  SystemProgram,
+  type Connection,
+  type TransactionInstruction,
+} from "@solana/web3.js";
 import anchorCore from "@anchor-lang/core";
 import { PM_AMM_PROGRAM_ID } from "./constants";
 import {
@@ -86,13 +91,12 @@ export async function buildProposeIx(
     evidenceHash: Uint8Array;
   },
 ): Promise<TransactionInstruction> {
-  return methodsOf(conn, p.proposer)
-    .propose!(
-      outcomeArg(p.outcome),
-      new BN(p.priceAE6.toString()),
-      new BN(p.priceBE6.toString()),
-      Array.from(p.evidenceHash),
-    )
+  return methodsOf(conn, p.proposer).propose!(
+    outcomeArg(p.outcome),
+    new BN(p.priceAE6.toString()),
+    new BN(p.priceBE6.toString()),
+    Array.from(p.evidenceHash),
+  )
     .accountsPartial({
       proposer: p.proposer,
       rules: rulesPda(p.pmMarket),
@@ -118,8 +122,10 @@ export async function buildDisputeIx(
     counterEvidenceHash: Uint8Array;
   },
 ): Promise<TransactionInstruction> {
-  return methodsOf(conn, p.disputer)
-    .dispute!(outcomeArg(p.counterOutcome), Array.from(p.counterEvidenceHash))
+  return methodsOf(conn, p.disputer).dispute!(
+    outcomeArg(p.counterOutcome),
+    Array.from(p.counterEvidenceHash),
+  )
     .accountsPartial({
       disputer: p.disputer,
       rules: rulesPda(p.pmMarket),
@@ -138,8 +144,7 @@ export async function buildFinalizeIx(
   const rules = await fetchMarketRules(conn, p.pmMarket);
   const settlement = await fetchSettlement(conn, p.pmMarket);
   if (!rules || !settlement) throw new Error("No proposal to finalize for this market");
-  return methodsOf(conn, p.caller)
-    .finalize!()
+  return methodsOf(conn, p.caller).finalize!()
     .accountsPartial({
       caller: p.caller,
       rules: rulesPda(p.pmMarket),
@@ -166,8 +171,7 @@ export async function buildEscalateIx(
   const rules = await fetchMarketRules(conn, p.pmMarket);
   const settlement = await fetchSettlement(conn, p.pmMarket);
   if (!rules || !settlement) throw new Error("No proposal to escalate for this market");
-  return methodsOf(conn, p.resolverA)
-    .escalateResolve!(outcomeArg(p.outcome))
+  return methodsOf(conn, p.resolverA).escalateResolve!(outcomeArg(p.outcome))
     .accountsPartial({
       resolverA: p.resolverA,
       resolverB: p.resolverB,
