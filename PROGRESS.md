@@ -6,7 +6,7 @@ Last updated: 2026-12-02
 
 - [x] 0. Preflight (partially complete; open items listed below)
 - [x] 1. Repo scaffold + CI + git hygiene (local only; GitHub remote not created yet. `settle.yml` and `factory.yml` are added in Step 3 together with the scripts they call, so no scheduled run points at missing code.)
-- [ ] 2. On-chain: Ballastline Settler (Anchor)
+- [ ] 2. On-chain: Ballastline Settler (Anchor): IN PROGRESS. CPI-from-PDA probe passed (see Step 2 log)
 - [ ] 3. Market factory + settlement automation
 - [ ] 4. Core engine
 - [ ] 5. App pages 1-4
@@ -110,3 +110,25 @@ Docs: https://docs.phoenix.trade/llms.txt. Rise SDK `@ellipsis-labs/rise` 0.11.1
 ## Must-do-by-user items
 
 None yet.
+
+## Step 2 log
+
+### CPI-from-PDA probe (2026-12-02): PASSED
+
+Setup: LiteSVM (Rust, `programs/settler/tests/cpi_probe.rs`) running the REAL pm-AMM binary and Metaplex metadata program dumped from devnet, plus the settler built with `cargo build-sbf --tools-version v1.52`.
+Dumped pm-AMM sha256 `f8c52a12d4355fd6f1b9d82fd1e593513d7492791ec47f7e293cf697f5063460` (devnet, 2026-12-02).
+
+Results:
+
+- Settler `create_market` CPIs pm-AMM `initialize_market` with the settler's `["authority"]` PDA as signer. The market ends up owned by pm-AMM with `market.authority == PDA`. The PDA paid the account rent itself.
+- `resolve_market` via CPI before `end_ts` is rejected (MarketNotExpired).
+- `resolve_market` via CPI after `end_ts` succeeds. `winning_side` is stored as 1 = Yes, 2 = No (0 = unresolved).
+- Control: a normal wallet calling `resolve_market` directly is rejected, so the CPI success is meaningful.
+
+Not yet tested (next): `creator_usdc` for `swap` when the creator/authority is a PDA (the 1% creator fee needs a token account owned by the PDA); `deposit_liquidity` and buys against a PDA-authority market; claims after settler-driven resolution.
+
+### Toolchain notes
+
+- `cargo build-sbf` with platform-tools v1.54 fails (broken cache). Use `--tools-version v1.52`.
+- In WSL, run builds with `CARGO_TARGET_DIR=~/.ballastline/target` (the repo sits on the Windows drive and is slow). Program and deployer keypairs live in `~/.ballastline/keys` (outside the repo, never committed).
+- Settler program ID: `CgUmirq6x7UarksmdamirY1x7JrVkcdKaFSwzNkT2Fh6`.
