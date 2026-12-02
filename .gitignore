@@ -24,3 +24,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# test fixtures fetched from devnet
+programs/settler/tests/fixtures/*.so
