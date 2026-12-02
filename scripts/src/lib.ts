@@ -38,7 +38,8 @@ const retryingFetch: typeof fetch = async (input, init) => {
 };
 
 export const connection = () =>
-  new Connection(process.env.DEVNET_RPC_URL ?? DEVNET_RPC, {
+  // `||`, not `??`: GitHub Actions passes an empty string for a secret that is not set.
+  new Connection(process.env.DEVNET_RPC_URL || DEVNET_RPC, {
     commitment: "confirmed",
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fetch: retryingFetch as any,
