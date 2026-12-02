@@ -29,6 +29,10 @@ pnpm build
 
 Requires Node 20+ and pnpm 9. The Anchor program is built in WSL2 or CI (Solana CLI 4.x, Anchor 0.31+).
 
+## Settler and trust
+
+The settler program is documented in [docs/settler.md](docs/settler.md). Its upgrade authority is the deployer key, a single devnet key. The post-hackathon plan is a multisig with a timelock, then renouncing it. The factory key that may register markets is compiled into the program.
+
 ## Open-source dependencies
 
 Disclosed as the hackathon allows; the full list will be completed with the final README.

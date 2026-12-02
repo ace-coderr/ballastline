@@ -5,8 +5,8 @@ Last updated: 2026-12-02
 ## Task track
 
 - [x] 0. Preflight (partially complete; open items listed below)
-- [x] 1. Repo scaffold + CI + git hygiene (local only; GitHub remote not created yet. `settle.yml` and `factory.yml` are added in Step 3 together with the scripts they call, so no scheduled run points at missing code.)
-- [ ] 2. On-chain: Ballastline Settler (Anchor): IN PROGRESS. CPI-from-PDA probe passed (see Step 2 log)
+- [x] 1. Repo scaffold + CI + git hygiene (pushed to ace-coderr/ballastline. `settle.yml` and `factory.yml` are added in Step 3 together with the scripts they call, so no scheduled run points at missing code.)
+- [ ] 2. On-chain: Ballastline Settler (Anchor): program, 45 tests and IDL DONE. **Devnet deploy BLOCKED on devnet SOL** (public airdrop rate-limited; see Step 2 log)
 - [ ] 3. Market factory + settlement automation
 - [ ] 4. Core engine
 - [ ] 5. App pages 1-4
@@ -132,3 +132,19 @@ Not yet tested (next): `creator_usdc` for `swap` when the creator/authority is a
 - `cargo build-sbf` with platform-tools v1.54 fails (broken cache). Use `--tools-version v1.52`.
 - In WSL, run builds with `CARGO_TARGET_DIR=~/.ballastline/target` (the repo sits on the Windows drive and is slow). Program and deployer keypairs live in `~/.ballastline/keys` (outside the repo, never committed).
 - Settler program ID: `CgUmirq6x7UarksmdamirY1x7JrVkcdKaFSwzNkT2Fh6`.
+
+### Settler implemented and tested (2026-12-02)
+
+- Program `programs/settler`: `register_market`, `propose`, `dispute`, `finalize`, `escalate_resolve`, `refund_stalled`. Design and trust model in [docs/settler.md](docs/settler.md). IDL generated to `idls/settler.json`.
+- 45 Rust tests pass (5 unit, 9 lifecycle, 31 adversarial) against the REAL pm-AMM and Metaplex binaries in LiteSVM. Coverage includes: creator gating, rule validation, propose-before-expiry, outcome contradicting prices, double propose, dispute after window / same outcome / self-dispute / double dispute, double finalize, finalize with redirected bond or fake pm-AMM program, escalation by non-resolvers / one resolver twice / swapped winner account / double escalation, refund before timeout / misdirected refund, direct `resolve_market` by a non-authority, rules immutability, and bond conservation (sum of balances unchanged, vault empty at every terminal state).
+- Real bug found and fixed by the tests: `Propose` crashed on-chain ("access violation") because a large pm-AMM `Market` account sat on the stack. All large accounts are now `Box`ed.
+- Design decisions: factory key (`MARKET_CREATOR`) is a compile-time constant rather than a Config account (no first-caller race; LiteSVM cannot exercise an upgrade-authority gate). The PDA's own USDC token account must exist before anyone can trade (pm-AMM requires `creator_usdc`); the factory must create it.
+- pm-AMM faucet verified: `POST https://pm-amm-devnet.vercel.app/api/faucet` with `{"wallet": "<pubkey>", "role": "builder"}` returns 1000 mock USDC per wallet per hour (5 per IP per day). SOL drip is currently disabled ("reserve"), so it cannot fund a deploy.
+
+### Blocked: devnet SOL for the deploy
+
+The settler binary is about 430 KB, so the deploy needs about 3 SOL of rent. `solana airdrop` fails on every attempt (rate limit). Needs the user to request devnet SOL for the deployer wallet through a browser faucet (see report). Deployer public key: `6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo`.
+
+### Open items for Step 3
+
+- Mock USDC supply: the pm-AMM faucet gives 1000 per wallet per hour. Seeding many ladders plus bonds may need more than that; decide between rotating wallets, or a Ballastline-owned 6-decimal mock mint (the settler accepts any 6-decimal mint) for the lifecycle demo.
