@@ -141,6 +141,23 @@ describe("solveLadder (protect against a rise)", () => {
   });
 });
 
+describe("solveLadder (thin rungs)", () => {
+  it("skips rungs whose ticket has under 3% chance of paying", () => {
+    const rungs = goldRungs().map((r) =>
+      r.strike >= 3720 ? { ...r, yesPrice: 0.02, reserves: reservesForPrice(0.02, L_EFF) } : r,
+    );
+    const plan = solveLadder(base({ rungs, maxRungs: 7 }));
+    expect(plan.tickets.every((t) => t.strike < 3720)).toBe(true);
+  });
+  it("lets the caller lower the threshold", () => {
+    const rungs = goldRungs().map((r) =>
+      r.strike >= 3720 ? { ...r, yesPrice: 0.02, reserves: reservesForPrice(0.02, L_EFF) } : r,
+    );
+    const plan = solveLadder(base({ rungs, maxRungs: 7, minChance: 0.01 }));
+    expect(plan.tickets.some((t) => t.strike >= 3720)).toBe(true);
+  });
+});
+
 describe("solveLadder (protect against a fall)", () => {
   it("buys NO on descending strikes", () => {
     const plan = solveLadder(base({ protect: "fall", spot: 3645 }));

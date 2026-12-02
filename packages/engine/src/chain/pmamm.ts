@@ -226,7 +226,7 @@ export async function buildBuyIx(
  * Exact quote: simulate the real swap on chain and read the token balance
  * change. `quoter` must hold at least `amountInRaw` of the collateral mint;
  * it never signs (simulation runs with signature verification off).
- * Returns null when the simulation cannot run (e.g. quoter has no funds).
+ * Throws with the on-chain error when the simulation is rejected (e.g. quoter has no funds).
  */
 export async function simulateBuyQuote(
   connection: Connection,
@@ -234,7 +234,7 @@ export async function simulateBuyQuote(
   side: TicketSide,
   amountInRaw: bigint,
   quoter: PublicKey,
-): Promise<{ tokensOutRaw: bigint; logs: string[] } | null> {
+): Promise<{ tokensOutRaw: bigint; logs: string[] }> {
   const outMint = side === "yes" ? market.yesMint : market.noMint;
   const outAta = getAssociatedTokenAddressSync(outMint, quoter, true);
   const pre = await tokenBalance(connection, outAta);
@@ -253,14 +253,28 @@ export async function simulateBuyQuote(
     ix,
   );
   tx.feePayer = quoter;
-  tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
-  const sim = await connection.simulateTransaction(tx, undefined, [outAta]);
-  if (sim.value.err) return null;
-  const data = sim.value.accounts?.[0]?.data as unknown as [string, string] | undefined;
-  if (!data) return null;
-  const buf = Buffer.from(data[0], "base64");
-  const post = buf.readBigUInt64LE(64);
-  return { tokensOutRaw: post - pre, logs: sim.value.logs ?? [] };
+  // Public RPCs sometimes drop a simulation under load: retry before giving up.
+  let lastProblem = "no data returned";
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 700 * attempt));
+    try {
+      tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+      const sim = await connection.simulateTransaction(tx, undefined, [outAta]);
+      if (sim.value.err) {
+        lastProblem = `${JSON.stringify(sim.value.err)}: ${(sim.value.logs ?? []).slice(-4).join(" | ")}`;
+        // A real on-chain rejection (not enough funds, market expired) will not improve on retry.
+        if (!/blockhash/i.test(lastProblem)) break;
+        continue;
+      }
+      const data = sim.value.accounts?.[0]?.data as unknown as [string, string] | undefined;
+      if (!data) continue;
+      const post = Buffer.from(data[0], "base64").readBigUInt64LE(64);
+      return { tokensOutRaw: post - pre, logs: sim.value.logs ?? [] };
+    } catch (e) {
+      lastProblem = e instanceof Error ? e.message : String(e);
+    }
+  }
+  throw new Error(`Quote simulation failed for ${market.name}: ${lastProblem}`);
 }
 
 export async function tokenBalance(connection: Connection, account: PublicKey): Promise<bigint> {

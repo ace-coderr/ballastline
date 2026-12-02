@@ -180,7 +180,7 @@ async function main() {
     : await createLadder(conn, factory, deployer, {
         underlying: "GOLD",
         expiresInSecs: 600,
-        rungs: 7,
+        rungs: 9,
         seedUsdc: "40",
         disputeWindowSecs: 90,
         bondUsdc: "1",
@@ -240,15 +240,20 @@ async function main() {
   for (const t of plan.tickets) {
     const st = states.get(t.marketId)!;
     let cost = t.costRaw;
-    let sim = await simulateBuyQuote(conn, st, t.side, cost, trader.publicKey);
-    if (!sim) throw new Error(`Could not simulate a buy on ${t.marketId}`);
+    let sim;
+    try {
+      sim = await simulateBuyQuote(conn, st, t.side, cost, trader.publicKey);
+    } catch (e) {
+      say(
+        `| ${t.strike} | ${(t.impliedChance * 100).toFixed(1)}% | skipped: the pool cannot fill this size (${e instanceof Error ? e.message.split(": ").pop()?.slice(0, 60) : e}) |  |  |`,
+      );
+      continue;
+    }
     const model = t.payoffRaw;
     if (sim.tokensOutRaw < model) {
       // The chain gives a little less than the model: spend proportionally more.
       cost = (cost * model) / sim.tokensOutRaw + 1n;
-      const again = await simulateBuyQuote(conn, st, t.side, cost, trader.publicKey);
-      if (!again) throw new Error("simulation failed on refinement");
-      sim = again;
+      sim = await simulateBuyQuote(conn, st, t.side, cost, trader.publicKey);
     }
     const exact = sim.tokensOutRaw;
     say(
@@ -261,7 +266,18 @@ async function main() {
       minOutputRaw: (exact * BigInt(10_000 - req.slippageBps)) / 10_000n,
     });
   }
-  plan = describePlan(req, selectRungs(rungs, "rise", spot, req.maxRungs), refined, 1);
+  const keptMarkets = new Set(refined.map((t) => t.marketId));
+  plan = describePlan(
+    req,
+    selectRungs(
+      rungs.filter((r) => keptMarkets.has(r.marketId)),
+      "rise",
+      spot,
+      req.maxRungs,
+    ),
+    refined,
+    1,
+  );
   say();
   say(
     `**Max cost (fixed, includes 2% pm-AMM fee): $${rawToUsdc(plan.maxCostRaw)}**. Payout if all five pay: $${rawToUsdc(plan.maxPayoutRaw)}. Protection starts near $${plan.attachment.toFixed(2)}, tops out near $${plan.coveredTo.toFixed(2)}. Break-even strike: ${plan.breakEven ?? "none inside ladder"}.`,
