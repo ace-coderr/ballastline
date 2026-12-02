@@ -1,11 +1,9 @@
 /** Liquidity-provider unwinding: withdraw shares, claim residuals, redeem YES+NO pairs. */
-import anchorCore from "@anchor-lang/core";
+import { BN } from "./anchor";
 import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { Connection, PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { lpPositionPda, pmAmmProgram, type PmMarketState } from "./pmamm";
 import { pmNoMint, pmVault, pmYesMint } from "./settler";
-
-const { BN } = anchorCore;
 
 type MethodMap = Record<
   string,

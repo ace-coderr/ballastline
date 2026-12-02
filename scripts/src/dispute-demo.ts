@@ -94,10 +94,11 @@ async function main() {
 
   say("### 2. Honest proposal");
   const proposeSig = await proposeIfDue(conn, proposer, market, rules, undefined, true);
-  if (!proposeSig) throw new Error("proposal was not made");
-  let s = (await fetchSettlement(conn, market))!;
+  // The scheduled settle workflow uses the same bot key and may have proposed first.
+  let s = await fetchSettlement(conn, market);
+  if (!s) throw new Error("no proposal exists for the demo market");
   say(
-    `Proposer \`${proposer.publicKey.toBase58()}\` proposed **${s.outcome.toUpperCase()}** from prices ${Number(s.priceAE6) / 1e6} and ${Number(s.priceBE6) / 1e6}, sources fresh: ${s.sourcesFresh}. Evidence hash \`${s.evidenceHashHex}\`. ${link("propose", proposeSig)}`,
+    `Proposer \`${s.proposer.toBase58()}\` proposed **${s.outcome.toUpperCase()}** from prices ${Number(s.priceAE6) / 1e6} and ${Number(s.priceBE6) / 1e6}, sources fresh: ${s.sourcesFresh}. Evidence hash \`${s.evidenceHashHex}\`. ${proposeSig ? link("propose", proposeSig) : "(posted by the scheduled settle workflow)"}`,
   );
 
   // 3. A second wallet disputes with the opposite outcome.

@@ -1,0 +1,64 @@
+/* Component-specific rules that still read only from tokens. */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 27, 42, 0.5);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  padding: var(--space-4);
+}
+.modal {
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-md);
+}
+.wallet-row {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+.wallet-menu {
+  position: relative;
+}
+.wallet-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  width: min(340px, 90vw);
+  z-index: 40;
+  box-shadow: var(--shadow-md);
+}
+.src-line {
+  font-size: var(--font-size-xs);
+  color: var(--color-textMuted);
+}
+.payoff-chart {
+  width: 100%;
+  height: auto;
+}
+.tile {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--color-surface);
+}
+.rung-bar {
+  display: grid;
+  grid-template-columns: 90px 1fr 56px;
+  gap: var(--space-3);
+  align-items: center;
+  font-size: var(--font-size-sm);
+}
+@media (max-width: 800px) {
+  .wallet-pop {
+    position: fixed;
+    left: var(--space-4);
+    right: var(--space-4);
+    top: auto;
+    bottom: var(--space-4);
+    width: auto;
+  }
+}

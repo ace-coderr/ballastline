@@ -14,7 +14,7 @@
  *  - refuses early when there is not enough devnet SOL for market rent.
  */
 import { PublicKey } from "@solana/web3.js";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -149,6 +149,13 @@ async function main() {
     `Created ${res.markets.length} ${underlying} markets expiring ${new Date(res.expiryTs * 1000).toISOString()}`,
   );
   for (const m of res.markets) console.log(`  ${m.strike}  ${m.address.toBase58()}`);
+  // Tell the workflow a ladder was created so it can start a settlement watcher.
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `created=true\nexpires_in_mins=${Math.round(expiresMins)}\n`,
+    );
+  }
 }
 
 main().catch((e) => {

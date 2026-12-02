@@ -85,3 +85,32 @@ The three settlement evidence files are in [`docs/evidence/`](evidence). Each on
 - **Pyth staleness.** The Pyth XAU/USD push feed was last published at 17:10:46Z, 16 minutes before the 17:26:19Z expiry. The evidence shows it, the script warned, and the settlement used it anyway as one of the two sources. This is a weaker pair than Phoenix mark + a fresh oracle, and the Settlement Court must display it.
 - **Compute.** One pm-AMM swap uses about 620k compute units, so a transaction holds two swaps: three tickets packed into 2 v0 transactions.
 - **Seeding cost.** Liquidity for the ladder (9 × $40) was unwound afterwards: the deployer recovered $880 of $920 locked across several attempts.
+
+## Dispute and escalation run 2026-12-02T18:11:21.552Z
+
+Scripted demonstration of the dispute path with real devnet transactions. The disputer is deliberately wrong so the bond slashing is visible. The resolvers are the three Ballastline demo keys (`config/resolvers.json`); two of the three sign.
+
+### 1. Market
+
+SOL >= $72.1, expires 2026-12-02T18:18:26.000Z, bond $1: https://explorer.solana.com/address/BAfsYPGMh6A1F5m9zrFAXZHV7E5tbkWLHG4VsVMXjVhi?cluster=devnet. [register](https://explorer.solana.com/tx/2ZHTzdetbkUz5qJUyhLuxXpSXYXXZK5ghyfs2GrsksgxtS6f83qY6jBxUosjFUuAEWubVnEnm6AtdggCLJ1bsdwF?cluster=devnet)
+
+### 2. Honest proposal
+
+Proposer `4ysGrDST5oF9JFLmVD3GUCAGWj3VYsMTLag5wkkfpAeu` proposed **YES** from prices 72.14 and 72.067439, sources fresh: true. Evidence hash `6b4b9ec6249751008ece2e2fad3fb13662fbe40ab4ead5a6bfbfe6ef57787cfd`. [propose](https://explorer.solana.com/tx/2JdHf6DGFYp8hoT3Yd26xTYPjNqt7838wJcoonxGXH3LnDPMdA5LGEg78incrqGo8XgaTjiX3bYLjWskxKTzMQpr?cluster=devnet)
+
+### 3. Dispute
+
+Disputer `APHjbHcvNgMkh8m5p1drDDVoxeAobZ9RzTdpcH6ZdtyH` posted a matching bond of $1 and claimed **NO**. Status is now `disputed`; bond vault holds $2. [dispute](https://explorer.solana.com/tx/35FKcMLdAuNPEEknZV5w4CHgVnSmBp9vTGv4dRLvg2f3BfTvAxo5wt8k1Qbq8rXMAqsRrAtrBcd2upuumHXo65Tm?cluster=devnet)
+
+### 4. Escalation by 2 of 3 resolvers
+
+Resolvers `HENMLAKVCWCKkPRj23q5p5e6CSW3WAAKUfP26XxgF7xz` and `FCat8wAt8i3UDhKy7HKG7ijxWYScBPprAukEHcAk5TxX` signed `escalate_resolve(YES)`. Market resolved: true, winner YES. Settlement status `escalated`. [escalate_resolve](https://explorer.solana.com/tx/455Ym3SNqeecxZTYkveebQh1KBi6NqfmwJjkww49bWyqb44Y2zYQQsiMM3MMrYUdwDNGo7b19jTWaYKNbecCgi2T?cluster=devnet)
+
+### Bond accounting
+
+| Wallet   | Role               | Before     | After      | Change |
+| -------- | ------------------ | ---------- | ---------- | ------ |
+| proposer | honest, vindicated | $24        | $25        | +$1    |
+| disputer | wrong, slashed     | $61.571854 | $60.571854 | -$1    |
+
+Conservation: proposer + disputer total changed by +$0; the bond vault is empty after the decision.

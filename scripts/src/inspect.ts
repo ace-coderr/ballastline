@@ -19,7 +19,8 @@ async function main() {
     const st = await fetchPmMarket(conn, r.pmMarket);
     if (!st) continue;
     const pos = await fetchLpPosition(conn, r.pmMarket, lp.publicKey);
-    const s = await fetchSettlement(conn, r.pmMarket);
+    // Settlements created before the freshness flag use an older layout we cannot decode.
+    const s = await fetchSettlement(conn, r.pmMarket).catch(() => null);
     console.log(
       [
         r.pmMarket.toBase58().slice(0, 8),

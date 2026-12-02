@@ -1,0 +1,593 @@
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ASSETS, type Asset, type Direction } from "@ballastline/engine";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Field,
+  Notice,
+  Segmented,
+  Spinner,
+  Stat,
+  sourceLine,
+} from "../components/ui";
+import { PayoffChart } from "../components/PayoffChart";
+import { CONFIG, getConnection } from "../lib/config";
+import {
+  errorMessage,
+  explorerTx,
+  fmtDuration,
+  fmtNum,
+  fmtPct,
+  fmtRawUsd,
+  fmtUsd,
+  fmtDateTime,
+} from "../lib/format";
+import {
+  HedgeError,
+  planHedge,
+  purchaseHedge,
+  type HedgePlan,
+  type PurchaseResult,
+  type SizeInput,
+} from "../lib/hedge";
+import { useAsync, useNow, usePolling } from "../lib/hooks";
+import { loadLadders, type LadderGroup } from "../lib/ladders";
+import { notifyBalancesChanged, requestMockUsdc, useBalances } from "../wallet/useBalances";
+
+const ASSET_OPTIONS: { value: Asset; label: string; defaultDirection: Direction; blurb: string }[] =
+  [
+    {
+      value: "WTI",
+      label: "Fuel (diesel, hedged with WTI crude)",
+      defaultDirection: "cost-rises",
+      blurb: "For fleets and generators that burn diesel.",
+    },
+    {
+      value: "GOLD",
+      label: "Gold",
+      defaultDirection: "value-falls",
+      blurb: "For jewellers and anyone holding bullion.",
+    },
+    {
+      value: "COPPER",
+      label: "Copper",
+      defaultDirection: "cost-rises",
+      blurb: "For contractors and manufacturers buying copper.",
+    },
+    {
+      value: "SOL",
+      label: "SOL",
+      defaultDirection: "value-falls",
+      blurb: "For income or treasury held in SOL.",
+    },
+  ];
+
+export function HedgeBuilder() {
+  const [asset, setAsset] = useState<Asset>("GOLD");
+  const spec = ASSETS[asset];
+  const [unit, setUnit] = useState(spec.defaultUnit);
+  const [quantity, setQuantity] = useState("100");
+  const [direction, setDirection] = useState<Direction>("value-falls");
+  const [sizeKind, setSizeKind] = useState<"coverage" | "budget">("coverage");
+  const [coveragePct, setCoveragePct] = useState(100);
+  const [budget, setBudget] = useState("5");
+  const [groupKey, setGroupKey] = useState<string>("");
+
+  const now = useNow(1000);
+  const ladders = useAsync(
+    () => loadLadders(getConnection(), { filter: (r) => r.underlying === asset, recentSecs: 0 }),
+    [asset],
+  );
+  usePolling(ladders.reload, 30_000);
+
+  const groups = useMemo<LadderGroup[]>(
+    () =>
+      (ladders.data ?? [])
+        .filter((g) => g.expiryTs > now + 90 && g.markets.filter((m) => m.funded).length >= 2)
+        .sort((a, b) => a.expiryTs - b.expiryTs),
+    [ladders.data, now],
+  );
+  const group = groups.find((g) => g.key === groupKey) ?? groups[0];
+
+  useEffect(() => {
+    const o = ASSET_OPTIONS.find((a) => a.value === asset)!;
+    setDirection(o.defaultDirection);
+    setUnit(ASSETS[asset].defaultUnit);
+    setGroupKey("");
+  }, [asset]);
+
+  // Price the hedge whenever the inputs settle.
+  const qty = Number(quantity);
+  const size: SizeInput | null =
+    sizeKind === "coverage"
+      ? { kind: "coverage", fraction: Math.min(1, Math.max(0.05, coveragePct / 100)) }
+      : Number(budget) > 0
+        ? { kind: "budget", maxUsd: Number(budget) }
+        : null;
+  const inputOk = Number.isFinite(qty) && qty > 0 && size !== null && group !== undefined;
+
+  const [pricing, setPricing] = useState<{
+    status: "idle" | "loading" | "ready" | "error";
+    plan?: HedgePlan;
+    error?: string;
+  }>({ status: "idle" });
+  const seq = useRef(0);
+  const groupFingerprint = group ? `${group.key}:${group.loadedAt}` : "";
+  useEffect(() => {
+    if (!inputOk || !group || !size) {
+      setPricing((p) => (p.plan ? { status: "idle" } : { status: "idle" }));
+      return;
+    }
+    const id = ++seq.current;
+    setPricing((p) => ({ status: "loading", ...(p.plan ? { plan: p.plan } : {}) }));
+    const timer = setTimeout(() => {
+      planHedge(getConnection(), {
+        asset,
+        quantity: qty,
+        unit,
+        direction,
+        size,
+        group,
+        quoter: CONFIG.quoter,
+      })
+        .then((plan) => id === seq.current && setPricing({ status: "ready", plan }))
+        .catch((e: unknown) => {
+          if (id !== seq.current) return;
+          setPricing({
+            status: "error",
+            error: e instanceof HedgeError ? e.message : errorMessage(e),
+          });
+        });
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asset, qty, unit, direction, sizeKind, coveragePct, budget, groupFingerprint, inputOk]);
+
+  const hp = pricing.plan;
+
+  return (
+    <div className="stack">
+      <div>
+        <h1>Build a hedge</h1>
+        <p className="muted">
+          Tell us what price risk you carry. We turn it into a few protection tickets whose cost is
+          fixed up front: that cost is the most you can lose on the hedge, and nothing can be
+          liquidated.
+        </p>
+      </div>
+
+      <div className="grid cols-2" style={{ alignItems: "start" }}>
+        <Card>
+          <h2>1. What are you exposed to?</h2>
+          <div className="stack">
+            <Field
+              label="What do you buy or hold?"
+              htmlFor="asset"
+              hint={ASSET_OPTIONS.find((a) => a.value === asset)?.blurb ?? ""}
+            >
+              <select
+                id="asset"
+                className="input"
+                value={asset}
+                onChange={(e) => setAsset(e.target.value as Asset)}
+              >
+                {ASSET_OPTIONS.map((a) => (
+                  <option key={a.value} value={a.value}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid cols-2">
+              <Field label="How much?" htmlFor="qty">
+                <input
+                  id="qty"
+                  className="input"
+                  inputMode="decimal"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
+              </Field>
+              <Field label="Unit" htmlFor="unit">
+                <select
+                  id="unit"
+                  className="input"
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                >
+                  {Object.entries(spec.units).map(([k, u]) => (
+                    <option key={k} value={k}>
+                      {u.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <div className="field">
+              <span id="dir-label" style={{ fontSize: "var(--font-size-sm)", fontWeight: 500 }}>
+                What hurts you?
+              </span>
+              <Segmented
+                label="What hurts you"
+                value={direction}
+                onChange={setDirection}
+                options={[
+                  { value: "cost-rises", label: "My costs go up" },
+                  { value: "value-falls", label: "My value goes down" },
+                ]}
+              />
+            </div>
+            <Notice tone="info" title="Basis risk.">
+              {spec.basisNote}
+            </Notice>
+          </div>
+        </Card>
+
+        <Card>
+          <h2>2. How much protection?</h2>
+          <div className="stack">
+            {ladders.loading && !ladders.data ? (
+              <Spinner label="Looking for live markets…" />
+            ) : ladders.error ? (
+              <ErrorState
+                message={`Could not load markets: ${ladders.error}`}
+                onRetry={ladders.reload}
+              />
+            ) : groups.length === 0 ? (
+              <Notice tone="warning" title="No live ladder for this asset right now.">
+                Ladders are created on a schedule and by hand, and each one ends at a set time.
+                Check back soon, or look at the <Link to="/markets">ladder markets</Link>.
+              </Notice>
+            ) : (
+              <>
+                <Field
+                  label="Protect until"
+                  htmlFor="expiry"
+                  hint="Protection ends, and pays if it should, at this time."
+                >
+                  <select
+                    id="expiry"
+                    className="input"
+                    value={group?.key ?? ""}
+                    onChange={(e) => setGroupKey(e.target.value)}
+                  >
+                    {groups.map((g) => (
+                      <option key={g.key} value={g.key}>
+                        {fmtDateTime(g.expiryTs)} (in {fmtDuration(g.expiryTs - now)})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <div className="field">
+                  <span style={{ fontSize: "var(--font-size-sm)", fontWeight: 500 }}>
+                    Size it by
+                  </span>
+                  <Segmented
+                    label="Size by"
+                    value={sizeKind}
+                    onChange={setSizeKind}
+                    options={[
+                      { value: "coverage", label: "Share of my exposure" },
+                      { value: "budget", label: "A budget" },
+                    ]}
+                  />
+                </div>
+                {sizeKind === "coverage" ? (
+                  <Field
+                    label={`Cover ${coveragePct}% of my exposure`}
+                    htmlFor="cov"
+                    hint="Less cover costs less and leaves you more exposed."
+                  >
+                    <input
+                      id="cov"
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={5}
+                      value={coveragePct}
+                      onChange={(e) => setCoveragePct(Number(e.target.value))}
+                    />
+                  </Field>
+                ) : (
+                  <Field
+                    label="Most I want to spend (mock USDC)"
+                    htmlFor="budget"
+                    hint="The total cost, including fees, will not exceed this."
+                  >
+                    <input
+                      id="budget"
+                      className="input"
+                      inputMode="decimal"
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                    />
+                  </Field>
+                )}
+              </>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {pricing.status === "error" && (
+        <ErrorState message={pricing.error ?? "Could not price this hedge."} />
+      )}
+      {hp && <PlanView hp={hp} stale={pricing.status === "loading"} />}
+      {!hp && pricing.status === "loading" && (
+        <Spinner label="Pricing your hedge from live markets…" />
+      )}
+      {hp && <BuyPanel hp={hp} />}
+    </div>
+  );
+}
+
+function PlanView({ hp, stale }: { hp: HedgePlan; stale: boolean }) {
+  const { plan, exposure, spot } = hp;
+  const label = hp.protect === "rise" ? "rise" : "fall";
+  return (
+    <div
+      className="stack"
+      style={{ opacity: stale ? 0.6 : 1, transition: "opacity var(--motion-base)" }}
+    >
+      <Card>
+        <div className="row between">
+          <h2>3. Your hedge</h2>
+          <Badge tone={hp.exact ? "success" : "warning"}>
+            {hp.exact
+              ? "Priced by simulating the real trade on chain"
+              : "Estimate (could not simulate every trade)"}
+          </Badge>
+        </div>
+        <div className="grid cols-4">
+          <Stat
+            label="Most you can lose (max cost)"
+            value={fmtRawUsd(plan.maxCostRaw)}
+            source="Includes pm-AMM's 2% fee. Fixed once you buy."
+          />
+          <Stat
+            label="Pays out if all tickets win"
+            value={fmtRawUsd(plan.maxPayoutRaw)}
+            source={`${plan.tickets.length} tickets`}
+          />
+          <Stat
+            label={`Today's ${spec(hp).exposureName} price`}
+            value={fmtUsd(spot.value)}
+            source={sourceLine(spot.source, spot.fetchedAt)}
+          />
+          <Stat
+            label="Hedge pays for itself beyond"
+            value={plan.breakEven !== null ? fmtUsd(plan.breakEven) : "none in range"}
+            source={`Protected from ${fmtUsd(plan.attachment)} to ${fmtUsd(plan.coveredTo)}`}
+          />
+        </div>
+        <p className="small muted" style={{ marginTop: "var(--space-3)" }}>
+          Your exposure: {fmtNum(exposure.userQuantity)}{" "}
+          {ASSETS[exposure.asset].units[exposure.userUnit]?.label} ≈{" "}
+          {fmtNum(exposure.underlyingUnits, 4)} {exposure.quoteUnit}s, worth about{" "}
+          {fmtUsd(exposure.notionalUsd, 0)} at today's price. Protecting against a price {label}.
+          Ends {fmtDateTime(hp.group.expiryTs)}.
+        </p>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Pays if price ends {hp.protect === "rise" ? "at or above" : "below"}</th>
+                <th className="num">Market says</th>
+                <th className="num">You spend</th>
+                <th className="num">You get if it pays</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.tickets.map((t) => (
+                <tr key={t.marketId}>
+                  <td>{fmtUsd(t.strike)}</td>
+                  <td className="num">{fmtPct(t.impliedChance)} chance</td>
+                  <td className="num">{fmtRawUsd(t.costRaw)}</td>
+                  <td className="num">{fmtRawUsd(t.payoffRaw)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="src-line">
+          Chances come from the live pm-AMM pool prices on Solana devnet, read{" "}
+          {new Date(hp.pricedAt).toLocaleTimeString()}. They already include the market's view, not
+          ours.
+        </p>
+      </Card>
+
+      <Card>
+        <h3>What happens at different prices</h3>
+        <PayoffChart rows={plan.payoffTable} spot={spot.value} />
+        <div className="table-wrap" style={{ marginTop: "var(--space-3)" }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Price at expiry</th>
+                <th className="num">
+                  {hp.protect === "rise" ? "Extra cost" : "Lost value"} without hedge
+                </th>
+                <th className="num">Hedge pays</th>
+                <th className="num">Your result with hedge</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.payoffTable.map((r) => (
+                <tr key={r.price}>
+                  <td>{fmtUsd(r.price)}</td>
+                  <td className="num">{fmtUsd(r.exposureLossUsd)}</td>
+                  <td className="num">{fmtUsd(r.hedgePayoutUsd)}</td>
+                  <td className="num">{fmtUsd(r.netUsd)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="stack" style={{ marginTop: "var(--space-3)" }}>
+          {[...plan.warnings, ...hp.notes, ...exposure.assumptions].map((w, i) => (
+            <Notice key={i} tone="warning">
+              {w}
+            </Notice>
+          ))}
+          <Notice tone="info">
+            Step error: the staircase can be up to {fmtUsd(plan.maxStepErrorUsd)} away from a
+            perfectly smooth hedge at any price.
+          </Notice>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+const spec = (hp: HedgePlan) => ASSETS[hp.exposure.asset];
+
+function BuyPanel({ hp }: { hp: HedgePlan }) {
+  const wallet = useWallet();
+  const bal = useBalances();
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<PurchaseResult | null>(null);
+  const [faucetBusy, setFaucetBusy] = useState(false);
+  const [faucetMsg, setFaucetMsg] = useState<string | null>(null);
+
+  const need = hp.plan.maxCostRaw;
+  const lowUsdc = bal.usdcRaw !== null && bal.usdcRaw < need;
+  const lowSol = bal.sol !== null && bal.sol < 0.04;
+
+  async function buy() {
+    if (!wallet.publicKey) return;
+    setBusy(true);
+    setError(null);
+    setStatus("Preparing…");
+    try {
+      const res = await purchaseHedge(
+        getConnection(),
+        {
+          publicKey: wallet.publicKey,
+          signAllTransactions: wallet.signAllTransactions as never,
+          signTransaction: wallet.signTransaction as never,
+        },
+        hp,
+        setStatus,
+      );
+      setResult(res);
+      notifyBalancesChanged();
+    } catch (e) {
+      const msg = errorMessage(e);
+      setError(
+        /reject|denied|cancel/i.test(msg)
+          ? "You declined the request in your wallet. Nothing was bought."
+          : /0x1771|Slippage|slippage/i.test(msg)
+            ? "The price moved while you were signing. Nothing was bought. Press Buy again to re-price."
+            : /insufficient|0x1\b/i.test(msg)
+              ? "Not enough SOL or mock USDC for this purchase. Nothing was bought."
+              : `The purchase did not go through: ${msg}`,
+      );
+    } finally {
+      setBusy(false);
+      setStatus("");
+    }
+  }
+
+  if (result) {
+    return (
+      <Card className="fade-in">
+        <h2>Protection bought</h2>
+        <Notice tone="success">
+          You paid <strong>{fmtRawUsd(result.premiumPaidRaw)}</strong> (the most you can lose on
+          this hedge was {fmtRawUsd(need)}). Your tickets stay in your wallet until the market ends
+          at {fmtDateTime(hp.group.expiryTs)}.
+        </Notice>
+        <ul>
+          {result.signatures.map((s) => (
+            <li key={s}>
+              <a href={explorerTx(s)} target="_blank" rel="noreferrer" className="mono">
+                {s.slice(0, 20)}…
+              </a>{" "}
+              on Solana Explorer (devnet)
+            </li>
+          ))}
+        </ul>
+        <p className="small muted">
+          After expiry anyone can propose the outcome, and you can follow it in the{" "}
+          <Link to="/court">settlement court</Link>. Winning tickets pay 1 mock USDC each when you
+          claim.
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <h2>4. Buy</h2>
+      {!wallet.connected ? (
+        <Notice tone="info">
+          Connect a wallet (top right) to buy. You can use the Devnet Test Wallet if you do not have
+          one.
+        </Notice>
+      ) : (
+        <div className="stack">
+          <div className="grid cols-3">
+            <Stat
+              label="Your mock USDC"
+              value={bal.usdc !== null ? fmtNum(Number(bal.usdc)) : "…"}
+            />
+            <Stat
+              label="Your devnet SOL"
+              value={bal.sol !== null ? bal.sol.toFixed(3) : "…"}
+              source="Pays network fees and token-account rent"
+            />
+            <Stat label="Maximum cost" value={fmtRawUsd(need)} />
+          </div>
+          {lowUsdc && (
+            <Notice tone="warning" title="You need more mock USDC.">
+              <Button
+                small
+                busy={faucetBusy}
+                onClick={async () => {
+                  setFaucetBusy(true);
+                  const r = await requestMockUsdc(wallet.publicKey!.toBase58());
+                  setFaucetMsg(r.message);
+                  setFaucetBusy(false);
+                }}
+              >
+                Get 1,000 mock USDC
+              </Button>{" "}
+              {faucetMsg}
+            </Notice>
+          )}
+          {lowSol && (
+            <Notice tone="warning" title="You need a little devnet SOL for fees (about 0.05).">
+              Get some free at{" "}
+              <a href={CONFIG.solFaucet} target="_blank" rel="noreferrer">
+                faucet.solana.com
+              </a>{" "}
+              (choose Devnet).
+            </Notice>
+          )}
+          <Notice tone="info">
+            Make sure your wallet is set to <strong>Devnet</strong>. You will be asked to approve{" "}
+            {hp.plan.tickets.length > 2 ? "a few transactions" : "one or two transactions"} at once.
+          </Notice>
+          {error && <Notice tone="danger">{error}</Notice>}
+          <div className="row">
+            <Button busy={busy} disabled={lowUsdc || lowSol} onClick={buy}>
+              Buy protection for up to {fmtRawUsd(need)}
+            </Button>
+            {busy && <span className="muted small">{status}</span>}
+          </div>
+          <p className="small muted">
+            Each ticket is a share in a PREDICT pm-AMM market on Solana. The price you see already
+            includes pm-AMM's 2% fee. If the price moves more than 3% before your trade lands, it is
+            cancelled and costs you only the network fee.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}

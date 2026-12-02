@@ -7,6 +7,7 @@
  * Propose: after expiry, collect two source prices, hash the evidence JSON and
  * post the proposal with a bond. Finalize: after an undisputed window.
  */
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -92,10 +93,10 @@ export async function finalizeIfDue(
   return sendTx(conn, caller, [ix]);
 }
 
-async function main() {
+/** One pass over every recent market. Returns how many proposals and finalizes it made. */
+async function pass(only: string | undefined): Promise<{ proposed: number; finalized: number }> {
   const conn = connection();
   const bot = keyFromEnvOrFile("settle-bot", "SETTLE_BOT_KEY");
-  const only = process.argv[2];
   const all = only
     ? [await fetchMarketRules(conn, new PublicKey(only))].filter(
         (r): r is MarketRulesView => r !== null,
@@ -105,17 +106,57 @@ async function main() {
   const horizon = Math.floor(Date.now() / 1000) - 24 * 3600;
   const candidates = only ? all : all.filter((r) => r.expiryTs > horizon);
   console.log(`${all.length} market(s) registered, ${candidates.length} recent`);
+  let proposed = 0;
+  let finalized = 0;
   for (const rules of candidates) {
     const m = rules.pmMarket;
-    console.log(`${rules.underlying} >= ${Number(rules.strikeE6) / 1e6}  ${m.toBase58()}`);
     try {
       const p = await proposeIfDue(conn, bot, m, rules);
-      if (p) console.log("  proposed");
+      if (p) {
+        proposed++;
+        console.log(
+          `${rules.underlying} >= ${Number(rules.strikeE6) / 1e6} ${m.toBase58()}: proposed`,
+        );
+      }
       const f = await finalizeIfDue(conn, bot, m, rules);
-      if (f) console.log("  finalized");
+      if (f) {
+        finalized++;
+        console.log(
+          `${rules.underlying} >= ${Number(rules.strikeE6) / 1e6} ${m.toBase58()}: finalized`,
+        );
+      }
     } catch (e) {
-      console.log(`  skipped: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
+      console.log(
+        `${m.toBase58()}: skipped: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`,
+      );
     }
+  }
+  return { proposed, finalized };
+}
+
+/**
+ * Usage: settle.ts [market] [--watch-mins N]
+ * With --watch-mins the script keeps checking every 45 seconds for N minutes. GitHub's cron
+ * can lag or skip runs, so each factory run starts a watcher that lasts as long as its ladder.
+ */
+async function main() {
+  const args = process.argv.slice(2);
+  const wi = args.indexOf("--watch-mins");
+  const watchMins = wi >= 0 ? Number(args[wi + 1]) : 0;
+  const only = args.find((a, i) => !a.startsWith("--") && i !== wi + 1);
+  const deadline = Date.now() + watchMins * 60_000;
+  for (;;) {
+    const r = await pass(only);
+    if (r.proposed > 0 && process.env.PUBLISH_EVIDENCE === "1") {
+      // Publish evidence as soon as it exists, not only when the watcher ends.
+      try {
+        execFileSync("bash", [join(here, "..", "publish-evidence.sh")], { stdio: "inherit" });
+      } catch (e) {
+        console.log(`evidence publish failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (Date.now() + 45_000 >= deadline) break;
+    await new Promise((res) => setTimeout(res, 45_000));
   }
 }
 

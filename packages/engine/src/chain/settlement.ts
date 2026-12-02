@@ -6,7 +6,7 @@ import {
   type Connection,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import anchorCore from "@anchor-lang/core";
+import { BN } from "./anchor";
 import { PM_AMM_PROGRAM_ID } from "./constants";
 import {
   bondVaultPda,
@@ -17,8 +17,6 @@ import {
   settlerProgram,
   type Outcome,
 } from "./settler";
-
-const { BN } = anchorCore;
 
 type MethodMap = Record<
   string,
@@ -62,7 +60,54 @@ export async function fetchSettlement(
   const s: any = await (settlerProgram(conn).account as any).settlement.fetchNullable(
     settlementPda(pmMarket),
   );
-  if (!s) return null;
+  return s ? toSettlementView(s) : null;
+}
+
+export interface SettlementSlot {
+  settlement: SettlementView | null;
+  /** An account exists but is in an older layout this client cannot decode. */
+  legacy: boolean;
+  bondVaultRaw: bigint;
+}
+
+/** Settlements and bond-vault balances for many markets in two RPC calls per 100 markets. */
+export async function fetchSettlementSlots(
+  conn: Connection,
+  markets: PublicKey[],
+): Promise<SettlementSlot[]> {
+  const coder = settlerProgram(conn).coder.accounts;
+  const out: SettlementSlot[] = [];
+  for (let i = 0; i < markets.length; i += 100) {
+    const chunk = markets.slice(i, i + 100);
+    const [sInfos, vInfos] = await Promise.all([
+      conn.getMultipleAccountsInfo(chunk.map(settlementPda)),
+      conn.getMultipleAccountsInfo(chunk.map(bondVaultPda)),
+    ]);
+    chunk.forEach((_, j) => {
+      const info = sInfos[j];
+      const vault = vInfos[j];
+      const bondVaultRaw =
+        vault && vault.data.length >= 72 ? Buffer.from(vault.data).readBigUInt64LE(64) : 0n;
+      if (!info || info.data.length === 0) {
+        out.push({ settlement: null, legacy: false, bondVaultRaw });
+        return;
+      }
+      try {
+        out.push({
+          settlement: toSettlementView(coder.decode("settlement", Buffer.from(info.data))),
+          legacy: false,
+          bondVaultRaw,
+        });
+      } catch {
+        out.push({ settlement: null, legacy: true, bondVaultRaw });
+      }
+    });
+  }
+  return out;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toSettlementView(s: any): SettlementView {
   return {
     pmMarket: s.pmMarket,
     proposer: s.proposer,

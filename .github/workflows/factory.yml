@@ -29,6 +29,7 @@ on:
 
 permissions:
   contents: read
+  actions: write # to start the settlement watcher
 
 concurrency:
   group: factory
@@ -63,6 +64,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: env.CONFIGURED == 'true'
       - name: Create ladder
+        id: ladder
         if: env.CONFIGURED == 'true'
         env:
           UNDERLYING: ${{ inputs.underlying || 'SOL' }}
@@ -74,3 +76,19 @@ jobs:
           pnpm --filter @ballastline/scripts exec tsx src/factory.ts
           --underlying "$UNDERLYING" --expires-in-mins "$EXPIRES"
           --rungs "$RUNGS" --seed "$SEED" --dispute-window-secs "$WINDOW"
+      # GitHub's cron can lag or skip, so a new ladder starts its own settlement watcher.
+      # One job can run at most about 6 hours, so ladders longer than that rely on the
+      # cron backstop and manual runs of the settle workflow.
+      - name: Start settlement watcher
+        if: steps.ladder.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MINS: ${{ steps.ladder.outputs.expires_in_mins }}
+        run: |
+          watch=$((MINS + 15))
+          if [ "$watch" -gt 340 ]; then
+            echo "Ladder outlives one watcher job; relying on the cron backstop for settlement."
+            exit 0
+          fi
+          gh workflow run settle.yml --repo "$GITHUB_REPOSITORY" -f watch_minutes="$watch"
+          echo "Started a settlement watcher for $watch minutes."

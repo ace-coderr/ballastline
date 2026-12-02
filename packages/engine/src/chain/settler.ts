@@ -1,4 +1,4 @@
-import anchorCore from "@anchor-lang/core";
+import { AnchorProvider, BN, Program } from "./anchor";
 import type { Idl } from "@anchor-lang/core";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import {
@@ -13,7 +13,6 @@ import { MPL_METADATA_PROGRAM_ID, PM_AMM_PROGRAM_ID, SETTLER_PROGRAM_ID } from "
 
 // @anchor-lang/core is CommonJS; take its exports from the default import so
 // this module also loads under plain Node ESM (tsx, scripts).
-const { AnchorProvider, BN, Program } = anchorCore;
 
 export type Comparator = "above" | "below";
 export type SourceKind = "phoenixMark" | "phoenixIndex" | "pythPush";

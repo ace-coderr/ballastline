@@ -25,9 +25,24 @@ async function main() {
   const bot = keyFromEnvOrFile("settle-bot");
   const resolvers = [1, 2, 3].map((i) => loadOrCreateKey(`resolver-${i}`).publicKey.toBase58());
 
-  await topUpWallet(conn, deployer, liquidity.publicKey, 800_000_000, usdcToRaw("500"));
-  await topUpWallet(conn, deployer, factory.publicKey, 200_000_000, 0n);
-  await topUpWallet(conn, deployer, bot.publicKey, 300_000_000, usdcToRaw("30"));
+  // Targets can be overridden for a quick top-up: SETUP_LIQUIDITY_SOL etc. (in SOL).
+  const lam = (env: string, dflt: number) => Math.round(Number(process.env[env] ?? dflt) * 1e9);
+  const usdc = (env: string, dflt: string) => usdcToRaw(process.env[env] ?? dflt);
+  await topUpWallet(
+    conn,
+    deployer,
+    liquidity.publicKey,
+    lam("SETUP_LIQUIDITY_SOL", 0.8),
+    usdc("SETUP_LIQUIDITY_USDC", "500"),
+  );
+  await topUpWallet(conn, deployer, factory.publicKey, lam("SETUP_FACTORY_SOL", 0.2), 0n);
+  await topUpWallet(
+    conn,
+    deployer,
+    bot.publicKey,
+    lam("SETUP_BOT_SOL", 0.3),
+    usdc("SETUP_BOT_USDC", "30"),
+  );
 
   writeFileSync(
     join(here, "..", "..", "config", "resolvers.json"),

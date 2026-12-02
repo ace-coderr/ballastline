@@ -1,0 +1,29 @@
+import { Connection, PublicKey } from "@solana/web3.js";
+import { DEVNET_RPC } from "@ballastline/engine";
+
+/** Everything the app needs to know about the deployment. Public values only. */
+export const CONFIG = {
+  cluster: "devnet" as const,
+  rpc: (import.meta.env.VITE_DEVNET_RPC as string | undefined) || DEVNET_RPC,
+  /**
+   * Public wallet used ONLY to simulate quotes when the visitor has no mock USDC yet.
+   * It never signs anything in the browser; simulation runs with signature checks off.
+   */
+  quoter: new PublicKey("7rCkU1PMPBqVppenFBChYyxBd7JDZciPqZyQtvhNskwY"),
+  repo: "https://github.com/ace-coderr/ballastline",
+  /** Settlement evidence published by the settle workflow. */
+  evidenceBase: "https://raw.githubusercontent.com/ace-coderr/ballastline/evidence",
+  faucet: "https://pm-amm-devnet.vercel.app/api/faucet",
+  solFaucet: "https://faucet.solana.com",
+  /** Sourced figures shown on the home page (see components/Citations). */
+  mockUsdcMint: "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ",
+} as const;
+
+let shared: Connection | undefined;
+export function getConnection(): Connection {
+  shared ??= new Connection(CONFIG.rpc, {
+    commitment: "confirmed",
+    disableRetryOnRateLimit: false,
+  });
+  return shared;
+}

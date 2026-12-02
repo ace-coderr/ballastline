@@ -1,4 +1,4 @@
-import anchorCore from "@anchor-lang/core";
+import { AnchorProvider, BN, Program } from "./anchor";
 import type { Idl } from "@anchor-lang/core";
 import {
   capitalPhi,
@@ -6,6 +6,7 @@ import {
   i80f48ToNumber,
   phi,
   phiInv,
+  poolValue,
   priceFromReserves,
 } from "@pm-amm/sdk/math";
 import {
@@ -24,8 +25,6 @@ import {
 import pmAmmIdl from "../../../../idls/pm_amm.json";
 import { PM_AMM_PROTOCOL_DAO, PM_AMM_PROGRAM_ID } from "./constants";
 import { pmNoMint, pmVault, pmYesMint } from "./settler";
-
-const { AnchorProvider, BN, Program } = anchorCore;
 
 /** pm-AMM takes 2% of the USDC leg of every USDC <-> YES/NO swap. */
 export const PM_AMM_FEE_BPS = 200;
@@ -71,7 +70,36 @@ export async function fetchPmMarket(
   const program = pmAmmProgram(connection);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const m: any = await (program.account as any).market.fetchNullable(address);
-  if (!m) return null;
+  return m ? toMarketState(address, m) : null;
+}
+
+/**
+ * Many markets in as few RPC calls as possible (100 accounts per call). Public devnet RPC
+ * rate-limits hard, and a ladder page needs every rung at once.
+ */
+export async function fetchPmMarkets(
+  connection: Connection,
+  addresses: PublicKey[],
+): Promise<(PmMarketState | null)[]> {
+  const coder = pmAmmProgram(connection).coder.accounts;
+  const out: (PmMarketState | null)[] = [];
+  for (let i = 0; i < addresses.length; i += 100) {
+    const chunk = addresses.slice(i, i + 100);
+    const infos = await connection.getMultipleAccountsInfo(chunk);
+    infos.forEach((info, j) => {
+      if (!info) return out.push(null);
+      try {
+        out.push(toMarketState(chunk[j]!, coder.decode("market", Buffer.from(info.data))));
+      } catch {
+        out.push(null);
+      }
+    });
+  }
+  return out;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toMarketState(address: PublicKey, m: any): PmMarketState {
   const nameBytes = Buffer.from(m.name as number[]);
   const nul = nameBytes.indexOf(0);
   return {
@@ -106,6 +134,17 @@ export function yesPrice(state: PmMarketState): number {
   const l = state.lZero * Math.sqrt(Math.max(state.endTs - state.lastAccrualTs, 1));
   if (!(l > 0) || !(state.reserveYes > 0 || state.reserveNo > 0)) return 0.5;
   return Math.min(0.999, Math.max(0.001, priceFromReserves(state.reserveYes, state.reserveNo, l)));
+}
+
+/**
+ * Approximate USDC value held in the pool's curve right now (the liquidity traders can
+ * actually trade against), from pm-AMM's pool-value formula V = L_eff * phi(Phi^-1(p)).
+ * Display only.
+ */
+export function poolValueUsd(state: PmMarketState): number {
+  if (!(state.lZero > 0)) return 0;
+  const l = state.lZero * Math.sqrt(Math.max(state.endTs - state.lastAccrualTs, 1));
+  return poolValue(yesPrice(state), l) / 1e6;
 }
 
 /**

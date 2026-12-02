@@ -1,17 +1,28 @@
 name: settle
 
 # Proposes outcomes for expired markets and finalizes undisputed ones.
-# GitHub's cron can lag by several minutes; the on-chain dispute window absorbs that.
+#
+# GitHub's cron can lag or skip runs, so this is triggered three ways:
+#  - every factory run starts a "watcher" run (workflow_dispatch with watch_minutes) that
+#    keeps checking every 45 seconds for as long as its ladder lives;
+#  - a cron backstop every 5 minutes;
+#  - manual dispatch.
+# The on-chain dispute window absorbs any remaining lag.
 # Does nothing (and stays green) until the SETTLE_BOT_KEY secret exists.
 
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      watch_minutes:
+        description: Keep checking every 45 seconds for this many minutes (0 = single pass)
+        default: "0"
 
 permissions:
   contents: write
 
+# One settler at a time: a watcher waits for the previous run instead of racing it.
 concurrency:
   group: settle
   cancel-in-progress: false
@@ -19,10 +30,11 @@ concurrency:
 jobs:
   settle:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 350
     env:
       SETTLE_BOT_KEY: ${{ secrets.SETTLE_BOT_KEY }}
       DEVNET_RPC_URL: ${{ secrets.DEVNET_RPC_URL }}
+      PUBLISH_EVIDENCE: "1"
     steps:
       - name: Check configuration
         run: |
@@ -34,6 +46,8 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: env.CONFIGURED == 'true'
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         if: env.CONFIGURED == 'true'
       - uses: actions/setup-node@v4
@@ -45,7 +59,9 @@ jobs:
         if: env.CONFIGURED == 'true'
       - name: Propose and finalize due markets
         if: env.CONFIGURED == 'true'
-        run: pnpm --filter @ballastline/scripts exec tsx src/settle.ts
+        env:
+          WATCH: ${{ inputs.watch_minutes || '0' }}
+        run: pnpm --filter @ballastline/scripts exec tsx src/settle.ts --watch-mins "$WATCH"
       - name: Publish evidence snapshots
         if: env.CONFIGURED == 'true' && always()
         run: bash scripts/publish-evidence.sh

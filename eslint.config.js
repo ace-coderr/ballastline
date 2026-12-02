@@ -11,7 +11,12 @@ export default tseslint.config(
   {
     files: ["apps/web/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
-    rules: reactHooks.configs.recommended.rules,
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      // Data hooks here set a "loading" flag before starting a request. That is the
+      // intended pattern, not a cascading-render bug.
+      "react-hooks/set-state-in-effect": "off",
+    },
   },
   {
     rules: {
