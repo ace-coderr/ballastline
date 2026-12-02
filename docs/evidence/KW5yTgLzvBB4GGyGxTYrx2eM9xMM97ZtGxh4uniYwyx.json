@@ -1,0 +1,30 @@
+{
+  "comparator": "above",
+  "expiryTs": 1796232379,
+  "market": "KW5yTgLzvBB4GGyGxTYrx2eM9xMM97ZtGxh4uniYwyx",
+  "outcome": "no",
+  "referencePriceE6": "3643308000",
+  "sources": [
+    {
+      "asOf": "2026-12-02T17:26:42.376Z",
+      "fetchedAt": "2026-12-02T17:26:42.376Z",
+      "kind": "phoenixMark",
+      "priceE6": "3644900000",
+      "source": "Phoenix mark price (GOLD)",
+      "url": "https://perp-api.phoenix.trade/v1/market/GOLD/mark-price"
+    },
+    {
+      "asOf": "2026-12-02T17:10:46.000Z",
+      "fetchedAt": "2026-12-02T17:26:42.298Z",
+      "kind": "pythPush",
+      "priceE6": "3641716000",
+      "source": "Pyth GOLD/USD push oracle",
+      "url": "https://explorer.solana.com/address/2uPQGpm8X4ZkxMHxrAW1QuhXcse1AHEgPih6Xp9NuEWW"
+    }
+  ],
+  "sourcesAgree": true,
+  "strikeE6": "3647500000",
+  "toleranceBps": 100,
+  "underlying": "GOLD",
+  "version": 1
+}

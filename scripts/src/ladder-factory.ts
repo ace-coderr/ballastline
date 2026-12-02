@@ -49,7 +49,9 @@ const NICE = [
   0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500,
   1000,
 ];
-const niceStep = (x: number) => NICE.find((n) => n >= x) ?? NICE[NICE.length - 1]!;
+/** The "nice" step closest to x on a log scale, so the grid is neither too wide nor too fine. */
+const niceStep = (x: number) =>
+  NICE.reduce((best, n) => (Math.abs(Math.log(n / x)) < Math.abs(Math.log(best / x)) ? n : best));
 
 /** Hourly log-return standard deviation from real Phoenix 1h mark candles. */
 export async function realizedHourlyVol(phoenix: PhoenixClient, symbol: string): Promise<number> {

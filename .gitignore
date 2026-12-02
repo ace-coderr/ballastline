@@ -27,3 +27,6 @@ Thumbs.db
 
 # test fixtures fetched from devnet
 programs/settler/tests/fixtures/*.so
+
+# settlement evidence is published to the 'evidence' branch by the settle workflow
+data/evidence/

@@ -1,0 +1,51 @@
+name: settle
+
+# Proposes outcomes for expired markets and finalizes undisputed ones.
+# GitHub's cron can lag by several minutes; the on-chain dispute window absorbs that.
+# Does nothing (and stays green) until the SETTLE_BOT_KEY secret exists.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: settle
+  cancel-in-progress: false
+
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SETTLE_BOT_KEY: ${{ secrets.SETTLE_BOT_KEY }}
+      DEVNET_RPC_URL: ${{ secrets.DEVNET_RPC_URL }}
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$SETTLE_BOT_KEY" ]; then
+            echo "SETTLE_BOT_KEY is not set; nothing to do."
+            echo "CONFIGURED=false" >> "$GITHUB_ENV"
+          else
+            echo "CONFIGURED=true" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v4
+        if: env.CONFIGURED == 'true'
+      - uses: pnpm/action-setup@v4
+        if: env.CONFIGURED == 'true'
+      - uses: actions/setup-node@v4
+        if: env.CONFIGURED == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: env.CONFIGURED == 'true'
+      - name: Propose and finalize due markets
+        if: env.CONFIGURED == 'true'
+        run: pnpm --filter @ballastline/scripts exec tsx src/settle.ts
+      - name: Publish evidence snapshots
+        if: env.CONFIGURED == 'true' && always()
+        run: bash scripts/publish-evidence.sh

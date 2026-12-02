@@ -23,6 +23,7 @@ import {
   type MarketRulesView,
 } from "@ballastline/engine";
 import { connection, keyFromEnvOrFile, sendTx } from "./lib";
+import { usdcBalance } from "./wallets";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const EVIDENCE_DIR = join(here, "..", "..", "data", "evidence");
@@ -37,7 +38,15 @@ export async function proposeIfDue(
   if (now < rules.expiryTs) return null;
   const pm = await fetchPmMarket(conn, market);
   if (!pm || pm.resolved) return null;
+  // Markets that never received liquidity cannot have traders; do not spend bonds on them.
+  if (pm.lZero <= 0) return null;
   if (await fetchSettlement(conn, market)) return null;
+  const bondRaw = rules.bondAmountRaw;
+  const have = await usdcBalance(conn, bot.publicKey);
+  if (have < bondRaw) {
+    console.log(`  cannot propose: bot has ${have} raw USDC, bond is ${bondRaw}`);
+    return null;
+  }
 
   const ev = await collectEvidence({ conn, phoenix: new PhoenixClient(), market, rules });
   for (const w of ev.warnings) console.log(`  warning: ${w}`);

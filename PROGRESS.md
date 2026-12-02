@@ -7,8 +7,8 @@ Last updated: 2026-12-02
 - [x] 0. Preflight (partially complete; open items listed below)
 - [x] 1. Repo scaffold + CI + git hygiene (pushed to ace-coderr/ballastline. `settle.yml` and `factory.yml` are added in Step 3 together with the scripts they call, so no scheduled run points at missing code.)
 - [ ] 2. On-chain: Ballastline Settler (Anchor): program, 45 tests and IDL DONE. **Devnet deploy BLOCKED on devnet SOL** (public airdrop rate-limited; see Step 2 log)
-- [ ] 3. Market factory + settlement automation
-- [ ] 4. Core engine
+- [ ] 3. Market factory + settlement automation: scripts written and being run on devnet; scheduled workflows NOT added yet (per instruction, only after the first real run works)
+- [x] 4. Core engine (67 unit tests; on-chain pricing validation pending the first devnet run)
 - [ ] 5. App pages 1-4
 - [ ] 6. App pages 5-8
 - [ ] 7. Agent layer (MCP + x402)
@@ -156,3 +156,18 @@ The settler binary is about 430 KB, so the deploy needs about 3 SOL of rent. `so
 - Init test (`scripts/src/devnet-init.ts`): factory registered a real GOLD market through the deployed settler (market `3F73gAB7cthyftYtK6Ea9bFyHYhke67g5y5MQs5Y5uSJ`). pm-AMM `market.authority` equals the settler PDA, owner is pm-AMM, rules read back correctly. Register tx `5jyBWgpKXmjHn7KRxSW8ZthZqwKwKMyJxckZvSz19mrq36SNvbfooKJpKYKq2gZ1p7nw35ThKiwAkoPBQUN13aHF`.
 - Observation to handle in settlement: the Pyth XAU/USD push account was 15 minutes old at read time (flagged STALE by the engine), while earlier it was seconds old. The settle script must record the Pyth `publishTime` in the evidence and the proposer must pick a window around expiry; stale Pyth reads make the two sources a weaker pair and must be shown as such.
 - Resolver keys for the demo are generated locally (`resolver-1..3` in the keys dir). They are Ballastline-controlled in this demo; the Settlement Court page must say so.
+
+## Step 4 log: core engine (2026-12-02)
+
+`packages/engine` (67 tests, strict TypeScript, no network in tests):
+
+- `units.ts`, `exposure.ts`: exact fixed-point USDC maths; grams/kg/oz, litres/barrels, pounds/kg/tonnes conversions with stated constants; WTI-for-diesel hedge ratio 1.0 is labelled an assumption in the output and in the basis-risk note.
+- `data/phoenix.ts`, `data/pyth.ts`: every value returned as `{value, source, url, fetchedAt, asOf, stale}`. Pyth push accounts are decoded over RPC (no Hermes, no receiver SDK).
+- `ladder.ts`: strike-ladder solver. All ladder markets are "price >= K". Protect against a rise = buy YES; against a fall = buy NO. Staircase sized so it tracks the ideal line within a reported step error; budget mode bisects the coverage fraction; reports max cost (incl. 2% fee), break-even, deductible, uncovered tail, thin-market warning.
+- `chain/pmamm.ts`: market reader, float estimate (`@pm-amm/sdk/math`), and the exact quote by simulating the real swap on chain (`simulateBuyQuote`), plus swap/deposit/claim builders from the pm-AMM IDL.
+- `txpack.ts`: packs ladder buys into the fewest v0 transactions under 1232 bytes; shared fee-account instructions are sent once.
+- `perp.ts`: Phoenix perp comparison. Liquidation price from Phoenix's published margin rule (maintenance = 50% of initial margin at max leverage), funding estimate from 7 days of real hourly rates, and a rolling-window backtest over real candles (4h candles reach back to Oct 2025, 1d candles further). This is an estimate for one isolated position, not account-specific.
+- `distribution.ts`: market-implied distribution from ladder prices with isotonic repair of crossed quotes.
+- `evidence.ts`, `settlement-evidence.ts`: canonical JSON (no floats), SHA-256, verification, and the evidence collector that mirrors the on-chain outcome and agreement rules.
+
+Scripts (`scripts/src`): `devnet-init.ts`, `ladder-factory.ts` (strikes and opening odds from live Phoenix price and realised hourly volatility), `settle.ts` (idempotent propose and finalize), `e2e.ts` (full flow, writes `docs/lifecycle.md`).

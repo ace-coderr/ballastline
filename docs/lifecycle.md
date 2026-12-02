@@ -74,6 +74,10 @@ _Computed after the run from the figures above (the script now prints this itsel
 - After the hedge the price move cost **$4.89** instead of $6.46. The most the hedge could ever have cost was the premium, $6.40.
 - Final Phoenix mark after settlement: $3645.80 (2026-12-02T17:28:37Z).
 
+### Evidence verification
+
+The three settlement evidence files are in [`docs/evidence/`](evidence). Each one hashes (after canonicalisation, so formatting does not matter) to the value stored on chain. Checked with `scripts/src/verify-evidence.ts`: all three **MATCH**.
+
 ### Observations from this run
 
 - **Exact quote vs model.** The on-chain simulation gave 0.4-1.0% fewer tokens than the float model for the same spend (for example 7.977 vs 8.038). The script spends proportionally more so each ticket delivers the target payout; the premium actually paid ($6.403782) equals the quoted max cost to the micro-dollar.

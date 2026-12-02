@@ -1,0 +1,8 @@
+{
+  "note": "Public keys of the 2-of-3 escalation resolver set used for demo markets. In this devnet demo all three are controlled by the Ballastline team.",
+  "resolvers": [
+    "HENMLAKVCWCKkPRj23q5p5e6CSW3WAAKUfP26XxgF7xz",
+    "FCat8wAt8i3UDhKy7HKG7ijxWYScBPprAukEHcAk5TxX",
+    "C6LwEfk1knp1DyCAfmbJn5QfFRYAWsonrHB74X6UpXkM"
+  ]
+}

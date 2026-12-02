@@ -1,0 +1,76 @@
+name: factory
+
+# Creates a strike ladder (markets + seed liquidity) through the settler.
+# Weekly SOL ladder on a schedule; any other ladder by manual dispatch.
+# Does nothing (and stays green) until FACTORY_KEY and LIQUIDITY_KEY exist.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      underlying:
+        description: Underlying market
+        type: choice
+        options: [SOL, GOLD, WTI, COPPER]
+        default: GOLD
+      expires_in_mins:
+        description: Minutes until expiry (pm-AMM minimum is 5; use at least 6)
+        default: "60"
+      rungs:
+        description: Number of strikes
+        default: "9"
+      seed_usdc:
+        description: Mock USDC of liquidity per strike
+        default: "20"
+      dispute_window_secs:
+        description: Dispute window in seconds
+        default: "120"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory
+  cancel-in-progress: false
+
+jobs:
+  ladder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FACTORY_KEY: ${{ secrets.FACTORY_KEY }}
+      LIQUIDITY_KEY: ${{ secrets.LIQUIDITY_KEY }}
+      DEVNET_RPC_URL: ${{ secrets.DEVNET_RPC_URL }}
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$FACTORY_KEY" ] || [ -z "$LIQUIDITY_KEY" ]; then
+            echo "FACTORY_KEY / LIQUIDITY_KEY not set; nothing to do."
+            echo "CONFIGURED=false" >> "$GITHUB_ENV"
+          else
+            echo "CONFIGURED=true" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v4
+        if: env.CONFIGURED == 'true'
+      - uses: pnpm/action-setup@v4
+        if: env.CONFIGURED == 'true'
+      - uses: actions/setup-node@v4
+        if: env.CONFIGURED == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: env.CONFIGURED == 'true'
+      - name: Create ladder
+        if: env.CONFIGURED == 'true'
+        env:
+          UNDERLYING: ${{ inputs.underlying || 'SOL' }}
+          EXPIRES: ${{ inputs.expires_in_mins || '10080' }}
+          RUNGS: ${{ inputs.rungs || '9' }}
+          SEED: ${{ inputs.seed_usdc || '20' }}
+          WINDOW: ${{ inputs.dispute_window_secs || '120' }}
+        run: >
+          pnpm --filter @ballastline/scripts exec tsx src/factory.ts
+          --underlying "$UNDERLYING" --expires-in-mins "$EXPIRES"
+          --rungs "$RUNGS" --seed "$SEED" --dispute-window-secs "$WINDOW"

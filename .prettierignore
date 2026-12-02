@@ -5,3 +5,4 @@ pnpm-lock.yaml
 *.so
 programs/settler/Cargo.lock
 idls
+data

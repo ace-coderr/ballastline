@@ -52,6 +52,13 @@ export interface MarketInfo {
   isolatedOnly: boolean;
   fundingIntervalSeconds: number;
   assetClass: string;
+  /**
+   * True when the underlying market is trading now. Commodity perps follow the
+   * CME calendar and close on weekends; ladders must not expire while closed.
+   */
+  tradingOpen: boolean;
+  /** ISO time of the next open/close transition for commodity markets, if published. */
+  nextTransitionUtc: string | null;
 }
 
 export class PhoenixClient {
@@ -170,6 +177,14 @@ export class PhoenixClient {
       const risk = rec(o.riskFactors, "riskFactors", url);
       const meta = rec(o.metadata, "metadata", url);
       const top = rec(tiers[0], "tier", url);
+      const commodity =
+        typeof o.commodityMetadata === "object" && o.commodityMetadata !== null
+          ? (o.commodityMetadata as Record<string, unknown>)
+          : null;
+      const calendar =
+        typeof meta.calendar === "object" && meta.calendar !== null
+          ? (meta.calendar as Record<string, unknown>)
+          : null;
       return this.stamp(
         {
           symbol,
@@ -181,6 +196,14 @@ export class PhoenixClient {
           isolatedOnly: o.isolatedOnly === true,
           fundingIntervalSeconds: num(o.fundingIntervalSeconds, "fundingIntervalSeconds", url),
           assetClass: typeof meta.assetClass === "string" ? meta.assetClass : "unknown",
+          tradingOpen:
+            o.marketStatus === "active" &&
+            (commodity === null ||
+              (commodity.status === "active" && commodity.isAfterHours !== true)),
+          nextTransitionUtc:
+            calendar && typeof calendar.nextMarketTransitionUtc === "string"
+              ? calendar.nextMarketTransitionUtc
+              : null,
         },
         `Phoenix market parameters (${symbol})`,
         url,
