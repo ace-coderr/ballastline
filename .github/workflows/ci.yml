@@ -24,3 +24,23 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  settler:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Solana CLI
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.2.0/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - run: cargo fmt --all --check
+      - name: Fetch real pm-AMM and Metaplex binaries from devnet
+        run: bash scripts/fetch-fixtures.sh
+      - name: Build the settler
+        run: cargo build-sbf --tools-version v1.52 --manifest-path programs/settler/Cargo.toml
+      - name: Test the settler against the real pm-AMM
+        run: cargo test --manifest-path programs/settler/Cargo.toml
