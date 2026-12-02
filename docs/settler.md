@@ -2,7 +2,7 @@
 
 An Anchor program that becomes the `authority` of every Ballastline market on the PREDICT pm-AMM and resolves each one through a bonded, disputable process. The rules are fixed when the market is created.
 
-Program ID (devnet): see [`config/devnet.json`](../config/devnet.json) once deployed. Source: [`programs/settler`](../programs/settler).
+Program ID (devnet): `CgUmirq6x7UarksmdamirY1x7JrVkcdKaFSwzNkT2Fh6`. Upgrade authority: `6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo` (a single devnet key; see the trust model below). All addresses: [`config/devnet.json`](../config/devnet.json). Source: [`programs/settler`](../programs/settler).
 
 ## Why it exists
 

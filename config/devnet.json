@@ -1,0 +1,24 @@
+{
+  "cluster": "devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "settler": {
+    "programId": "CgUmirq6x7UarksmdamirY1x7JrVkcdKaFSwzNkT2Fh6",
+    "programDataAddress": "G5SrkXq4pQkrGk8ubYRKaHhj5D5g5NoWuoHqyiRgcaMR",
+    "upgradeAuthority": "6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo",
+    "authorityPda": "4mq7nQiBYJVPTwTZLxdfYmqgvvQXuk34wbRqE4paXBW9",
+    "marketCreator": "5TcWbm5YGY7sB1hCuuswUhjKkG5Gxag3ERuxwBKoY1Gd",
+    "deployTx": "23YJokf1BDLJ8ymDAkVodXaKhPTw5S9TQ4LPe7xJyRE4wj6urxLURW1h7y3zNcc72raHjSgCLv8bE9BjT9VfTrmv",
+    "deployedAtSlot": 528722522
+  },
+  "pmAmm": {
+    "programId": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+    "protocolDao": "4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph",
+    "faucet": "https://pm-amm-devnet.vercel.app/api/faucet"
+  },
+  "collateral": {
+    "name": "pm-AMM devnet mock USDC",
+    "mint": "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ",
+    "decimals": 6
+  },
+  "explorer": "https://explorer.solana.com/?cluster=devnet"
+}

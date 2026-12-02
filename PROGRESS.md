@@ -148,3 +148,11 @@ The settler binary is about 430 KB, so the deploy needs about 3 SOL of rent. `so
 ### Open items for Step 3
 
 - Mock USDC supply: the pm-AMM faucet gives 1000 per wallet per hour. Seeding many ladders plus bonds may need more than that; decide between rotating wallets, or a Ballastline-owned 6-decimal mock mint (the settler accepts any 6-decimal mint) for the lifecycle demo.
+
+### Devnet deploy and init test (2026-12-02): PASSED
+
+- Program `CgUmirq6x7UarksmdamirY1x7JrVkcdKaFSwzNkT2Fh6` deployed to devnet. Deploy tx `23YJokf1BDLJ8ymDAkVodXaKhPTw5S9TQ4LPe7xJyRE4wj6urxLURW1h7y3zNcc72raHjSgCLv8bE9BjT9VfTrmv`. Upgrade authority = deployer `6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo`. Addresses in `config/devnet.json`.
+- Cost: deployer 5.00 -> 3.89 SOL for the deploy (about 1.11 SOL). Each market costs the authority PDA about 0.027 SOL of pm-AMM rent; the factory pays about 0.002 SOL for the rules account and the PDA's USDC account.
+- Init test (`scripts/src/devnet-init.ts`): factory registered a real GOLD market through the deployed settler (market `3F73gAB7cthyftYtK6Ea9bFyHYhke67g5y5MQs5Y5uSJ`). pm-AMM `market.authority` equals the settler PDA, owner is pm-AMM, rules read back correctly. Register tx `5jyBWgpKXmjHn7KRxSW8ZthZqwKwKMyJxckZvSz19mrq36SNvbfooKJpKYKq2gZ1p7nw35ThKiwAkoPBQUN13aHF`.
+- Observation to handle in settlement: the Pyth XAU/USD push account was 15 minutes old at read time (flagged STALE by the engine), while earlier it was seconds old. The settle script must record the Pyth `publishTime` in the evidence and the proposer must pick a window around expiry; stale Pyth reads make the two sources a weaker pair and must be shown as such.
+- Resolver keys for the demo are generated locally (`resolver-1..3` in the keys dir). They are Ballastline-controlled in this demo; the Settlement Court page must say so.

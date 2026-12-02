@@ -31,7 +31,16 @@ Requires Node 20+ and pnpm 9. The Anchor program is built in WSL2 or CI (Solana 
 
 ## Settler and trust
 
-The settler program is documented in [docs/settler.md](docs/settler.md). Its upgrade authority is the deployer key, a single devnet key. The post-hackathon plan is a multisig with a timelock, then renouncing it. The factory key that may register markets is compiled into the program.
+The settler program is documented in [docs/settler.md](docs/settler.md).
+
+| Item                                             | Value                                                                                                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settler program (devnet)                         | `CgUmirq6x7UarksmdamirY1x7JrVkcdKaFSwzNkT2Fh6`                                                                                                                 |
+| **Upgrade authority**                            | `6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo`, a single devnet key. It can replace the program. Post-hackathon plan: multisig with a timelock, then renounce. |
+| Factory key (only key that may register markets) | `5TcWbm5YGY7sB1hCuuswUhjKkG5Gxag3ERuxwBKoY1Gd`, compiled into the program.                                                                                     |
+| Market authority PDA                             | `4mq7nQiBYJVPTwTZLxdfYmqgvvQXuk34wbRqE4paXBW9`                                                                                                                 |
+
+Full addresses: [config/devnet.json](config/devnet.json).
 
 ## Open-source dependencies
 
