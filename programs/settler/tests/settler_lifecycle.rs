@@ -241,7 +241,8 @@ fn a_stale_source_blocks_finalize_even_when_prices_agree() {
     e.warp_past_expiry();
     // Prices agree (105.0 / 105.1) but the proposer attests that a source was stale.
     let ix = e.propose_ix_fresh(&p, Outcome::Yes, 105 * USDC, 105_100_000, false, [4; 32]);
-    e.send(&p, ix).expect("propose with stale sources is allowed, but flagged");
+    e.send(&p, ix)
+        .expect("propose with stale sources is allowed, but flagged");
     let s = e.settlement().unwrap();
     assert!(s.sources_agree);
     assert!(!s.sources_fresh);
@@ -249,14 +250,18 @@ fn a_stale_source_blocks_finalize_even_when_prices_agree() {
     let t = e.now() + e.spec.dispute_window_secs + 5;
     e.warp_to(t);
     let ix = e.finalize_ix(&p, &p);
-    assert!(e.send(&p, ix).is_err(), "auto-finalize must be disabled on stale sources");
+    assert!(
+        e.send(&p, ix).is_err(),
+        "auto-finalize must be disabled on stale sources"
+    );
     assert!(!e.pm_market().resolved);
 
     // The resolver set can settle it; the proposer's bond is returned, nobody slashed.
     let (ra, rb) = (e.resolvers[0].pubkey(), e.resolvers[1].pubkey());
     e.svm.airdrop(&ra, 1_000_000_000).unwrap();
     let ix = e.escalate_ix(&ra, &rb, Outcome::Yes, &p, None);
-    e.send(&ra, ix).expect("resolvers settle a stale-source market");
+    e.send(&ra, ix)
+        .expect("resolvers settle a stale-source market");
     assert!(e.pm_market().resolved);
     assert_eq!(e.usdc_of(&p), 100 * USDC);
     assert_eq!(e.balance(&e.bond_vault_pda()), 0);

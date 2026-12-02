@@ -367,7 +367,8 @@ function PlanView({ hp, stale }: { hp: HedgePlan; stale: boolean }) {
         <p className="small muted" style={{ marginTop: "var(--space-3)" }}>
           Your exposure: {fmtNum(exposure.userQuantity)}{" "}
           {ASSETS[exposure.asset].units[exposure.userUnit]?.label} ≈{" "}
-          {fmtNum(exposure.underlyingUnits, 4)} {exposure.quoteUnit}s, worth about{" "}
+          {fmtNum(exposure.underlyingUnits, 4)}{" "}
+          {exposure.quoteUnit === "SOL" ? "SOL" : `${exposure.quoteUnit}s`}, worth about{" "}
           {fmtUsd(exposure.notionalUsd, 0)} at today's price. Protecting against a price {label}.
           Ends {fmtDateTime(hp.group.expiryTs)}.
         </p>

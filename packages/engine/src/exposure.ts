@@ -145,7 +145,7 @@ export function profileExposure(input: ExposureInput, spotUsd: number): Exposure
   }
   const underlyingUnits = input.quantity * unit.toQuote * hedgeRatio;
   const assumptions = [
-    `1 ${unit.label.replace(/^litres of /, "litre of ")} converts to ${unit.toQuote.toPrecision(8)} ${spec.quoteUnit}s of the market's price unit.`,
+    `1 ${unit.label.replace(/^litres of /, "litre of ")} converts to ${unit.toQuote.toPrecision(8)} ${spec.quoteUnit === "SOL" ? "SOL" : `${spec.quoteUnit}s`} of the market's price unit.`,
   ];
   if (input.asset === "WTI") {
     assumptions.push(
