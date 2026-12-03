@@ -18,9 +18,15 @@ on:
       watch_minutes:
         description: Keep checking every 45 seconds for this many minutes (0 = single pass)
         default: "0"
+      chain_until:
+        description: >
+          Optional ISO time (UTC). When set, each watcher starts the next one when it ends,
+          until this time passes, so one dispatch covers more than the 6 hour job limit.
+        default: ""
 
 permissions:
   contents: write
+  actions: write # so a watcher can start its successor
 
 # One settler at a time: a watcher waits for the previous run instead of racing it.
 concurrency:
@@ -65,3 +71,19 @@ jobs:
       - name: Publish evidence snapshots
         if: env.CONFIGURED == 'true' && always()
         run: bash scripts/publish-evidence.sh
+      # A watcher can run about 6 hours. With chain_until it starts the next watcher before
+      # it ends, so settlement is covered across days without relying on GitHub's cron.
+      - name: Start the next watcher
+        if: env.CONFIGURED == 'true' && always() && inputs.chain_until != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHAIN_UNTIL: ${{ inputs.chain_until }}
+        run: |
+          now=$(date +%s)
+          until=$(date -d "$CHAIN_UNTIL" +%s)
+          if [ "$now" -ge "$until" ]; then
+            echo "Chain ended: $CHAIN_UNTIL has passed."
+            exit 0
+          fi
+          gh workflow run settle.yml --repo "$GITHUB_REPOSITORY" -f watch_minutes=340 -f chain_until="$CHAIN_UNTIL"
+          echo "Started the next watcher (chain runs until $CHAIN_UNTIL)."

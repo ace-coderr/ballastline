@@ -17,12 +17,18 @@ on:
       expires_in_mins:
         description: Minutes until expiry (pm-AMM minimum is 5; use at least 6)
         default: "60"
+      expires_at:
+        description: Fixed expiry instant (ISO, UTC). Overrides expires_in_mins. For long-dated ladders.
+        default: ""
+      max_live:
+        description: Most ladders allowed live at once
+        default: "2"
       rungs:
-        description: Number of strikes
-        default: "9"
+        description: Number of strikes (5-7 keeps each pool deep)
+        default: "7"
       seed_usdc:
         description: Mock USDC of liquidity per strike
-        default: "20"
+        default: "100"
       dispute_window_secs:
         description: Dispute window in seconds
         default: "120"
@@ -69,13 +75,16 @@ jobs:
         env:
           UNDERLYING: ${{ inputs.underlying || 'SOL' }}
           EXPIRES: ${{ inputs.expires_in_mins || '10080' }}
-          RUNGS: ${{ inputs.rungs || '9' }}
-          SEED: ${{ inputs.seed_usdc || '20' }}
+          EXPIRES_AT: ${{ inputs.expires_at }}
+          MAX_LIVE: ${{ inputs.max_live || '2' }}
+          RUNGS: ${{ inputs.rungs || '7' }}
+          SEED: ${{ inputs.seed_usdc || '100' }}
           WINDOW: ${{ inputs.dispute_window_secs || '120' }}
-        run: >
-          pnpm --filter @ballastline/scripts exec tsx src/factory.ts
-          --underlying "$UNDERLYING" --expires-in-mins "$EXPIRES"
-          --rungs "$RUNGS" --seed "$SEED" --dispute-window-secs "$WINDOW"
+        run: |
+          if [ -n "$EXPIRES_AT" ]; then WHEN=(--expires-at "$EXPIRES_AT"); else WHEN=(--expires-in-mins "$EXPIRES"); fi
+          pnpm --filter @ballastline/scripts exec tsx src/factory.ts \
+            --underlying "$UNDERLYING" "${WHEN[@]}" --max-live "$MAX_LIVE" \
+            --rungs "$RUNGS" --seed "$SEED" --dispute-window-secs "$WINDOW"
       # GitHub's cron can lag or skip, so a new ladder starts its own settlement watcher.
       # One job can run at most about 6 hours, so ladders longer than that rely on the
       # cron backstop and manual runs of the settle workflow.

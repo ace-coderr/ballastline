@@ -1,7 +1,8 @@
 /**
  * Market factory CLI. Creates one strike ladder and seeds it.
  *
- *   tsx src/factory.ts --underlying GOLD --expires-in-mins 60 [--rungs 9] [--seed 20]
+ *   tsx src/factory.ts --underlying GOLD --expires-in-mins 60 [--rungs 7] [--seed 100]
+ *   tsx src/factory.ts --underlying WTI --expires-at 2026-12-16T14:00:00Z --max-live 4
  *
  * Guards (so a schedule can run unattended without wasting funds):
  *  - refuses when the underlying market is closed (commodity perps follow CME hours)
@@ -36,6 +37,26 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** Ladders hold liquidity until expiry; keeping few live keeps the mock-USDC float small. */
 const MAX_LIVE_LADDERS = 2;
 
+/**
+ * True when `ms` falls inside the CME Globex week with `marginMins` to spare on both sides.
+ * Winter schedule (US central time = UTC-6): open Sunday 23:00 UTC to Friday 22:00 UTC,
+ * with a daily break 22:00-23:00 UTC. Valid for Nov-Mar; summer time shifts it an hour.
+ * Exchange holidays are not modelled, so keep long-dated expiries away from them.
+ */
+function cmeOpenWithMargin(ms: number, marginMins: number): boolean {
+  const ok = (t: number) => {
+    const d = new Date(t);
+    const dow = d.getUTCDay(); // 0 Sun .. 6 Sat
+    const hr = d.getUTCHours() + d.getUTCMinutes() / 60;
+    if (dow === 6) return false;
+    if (dow === 0) return hr >= 23;
+    if (dow === 5 && hr >= 22) return false;
+    return !(hr >= 22 && hr < 23);
+  };
+  const m = marginMins * 60_000;
+  return ok(ms) && ok(ms - m) && ok(ms + m);
+}
+
 function arg(name: string, fallback?: string): string {
   const i = process.argv.indexOf(`--${name}`);
   const v = i >= 0 ? process.argv[i + 1] : fallback;
@@ -46,11 +67,22 @@ function arg(name: string, fallback?: string): string {
 async function main() {
   const underlying = arg("underlying") as Underlying;
   if (!(underlying in PHOENIX_SYMBOL)) throw new Error(`Unknown underlying ${underlying}`);
-  const expiresMins = Number(arg("expires-in-mins"));
-  const rungs = Number(arg("rungs", "9"));
-  const seed = arg("seed", "20");
+  // Either a duration or a fixed instant (long-dated ladders pin the expiry to an open session).
+  const expiresAt = process.argv.includes("--expires-at") ? arg("expires-at") : null;
+  let expiresMins: number;
+  if (expiresAt) {
+    const ms = Date.parse(expiresAt);
+    if (!Number.isFinite(ms)) throw new Error(`--expires-at is not a date: ${expiresAt}`);
+    expiresMins = (ms - Date.now()) / 60_000;
+  } else {
+    expiresMins = Number(arg("expires-in-mins"));
+  }
+  const rungs = Number(arg("rungs", "7"));
+  const seed = arg("seed", "100");
   const window = Number(arg("dispute-window-secs", "120"));
+  const maxLive = Number(arg("max-live", String(MAX_LIVE_LADDERS)));
   if (!(expiresMins >= 6)) throw new Error("pm-AMM needs at least 5 minutes; use >= 6");
+  if (expiresMins > 29 * 24 * 60) throw new Error("pm-AMM allows at most 30 days; use <= 29");
 
   const conn = connection();
   const factory = keyFromEnvOrFile("factory", "FACTORY_KEY");
@@ -68,12 +100,23 @@ async function main() {
     console.log(`SKIP: ${underlying} is not trading right now (${info.source}).`);
     return;
   }
-  const next = info.value.nextTransitionUtc ? Date.parse(info.value.nextTransitionUtc) : null;
-  if (next !== null && next < expiryMs) {
-    console.log(
-      `SKIP: ${underlying} market state changes at ${info.value.nextTransitionUtc}, before the requested expiry.`,
-    );
-    return;
+  if (expiresMins > 24 * 60) {
+    // Long-dated: the market will close many times before expiry, so only the expiry
+    // instant matters. It must sit comfortably inside an open session so prices are fresh.
+    if (underlying !== "SOL" && !cmeOpenWithMargin(expiryMs, 60)) {
+      console.log(
+        `SKIP: ${new Date(expiryMs).toISOString()} is not at least 60 minutes inside an open CME session for ${underlying}.`,
+      );
+      return;
+    }
+  } else {
+    const next = info.value.nextTransitionUtc ? Date.parse(info.value.nextTransitionUtc) : null;
+    if (next !== null && next < expiryMs) {
+      console.log(
+        `SKIP: ${underlying} market state changes at ${info.value.nextTransitionUtc}, before the requested expiry.`,
+      );
+      return;
+    }
   }
 
   // 1. Recycle: unwind expired positions first so their USDC can seed the next ladder.
@@ -90,8 +133,8 @@ async function main() {
   const live = new Set(
     allRules.filter((r) => r.expiryTs > nowSec).map((r) => `${r.underlying}@${r.expiryTs}`),
   );
-  if (live.size >= MAX_LIVE_LADDERS) {
-    console.log(`SKIP: ${live.size} ladders are already live (maximum ${MAX_LIVE_LADDERS}).`);
+  if (live.size >= maxLive) {
+    console.log(`SKIP: ${live.size} ladders are already live (maximum ${maxLive}).`);
     return;
   }
   const dup = allRules.some(
