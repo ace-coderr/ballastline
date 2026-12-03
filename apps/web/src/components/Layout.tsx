@@ -4,6 +4,7 @@ import { CONFIG } from "../lib/config";
 import { WalletButton } from "./WalletButton";
 
 const LINKS: { to: string; label: string }[] = [
+  { to: "/exposure", label: "Your exposure" },
   { to: "/hedge", label: "Hedge builder" },
   { to: "/perp", label: "Perp lens" },
   { to: "/markets", label: "Ladder markets" },

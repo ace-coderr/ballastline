@@ -11,7 +11,10 @@ export function Home() {
           protection tickets. What you pay is the most you can lose. Nothing can be liquidated.
         </p>
         <div className="row">
-          <Link className="btn" to="/hedge">
+          <Link className="btn" to="/exposure">
+            Work out your exposure
+          </Link>
+          <Link className="btn secondary" to="/hedge">
             Build a hedge
           </Link>
           <Link className="btn secondary" to="/markets">

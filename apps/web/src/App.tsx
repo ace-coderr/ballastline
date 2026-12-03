@@ -1,6 +1,7 @@
 import { HashRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { Layout } from "./components/Layout";
+import { ExposureProfiler } from "./pages/ExposureProfiler";
 import { Home } from "./pages/Home";
 import { HedgeBuilder } from "./pages/HedgeBuilder";
 import { LadderMarkets } from "./pages/LadderMarkets";
@@ -26,6 +27,7 @@ export function App() {
         <Layout>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/exposure" element={<ExposureProfiler />} />
             <Route path="/hedge" element={<HedgeBuilder />} />
             <Route path="/markets" element={<LadderMarkets />} />
             <Route path="/court" element={<SettlementCourt />} />

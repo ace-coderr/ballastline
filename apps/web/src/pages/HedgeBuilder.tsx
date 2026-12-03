@@ -195,6 +195,10 @@ export function HedgeBuilder() {
           fixed up front: that cost is the most you can lose on the hedge, and nothing can be
           liquidated.
         </p>
+        <p className="small muted">
+          {fromProfile ? "Filled in from your exposure. " : "Not sure how big your exposure is? "}
+          <Link to="/exposure">{fromProfile ? "Review your exposure" : "Work it out first"}</Link>
+        </p>
       </div>
 
       <div className="grid cols-2" style={{ alignItems: "start" }}>
