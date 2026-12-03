@@ -1,5 +1,6 @@
 /** Thin component layer. All visuals live in design/global.css and design/tokens.ts. */
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useSeen } from "../lib/reveal";
 import { fmtIso } from "../lib/format";
 
 export function Button({
@@ -25,7 +26,31 @@ export function Button({
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`card ${className}`}>{children}</section>;
+  const [ref, seen] = useSeen<HTMLElement>();
+  return (
+    <section ref={ref} className={`card reveal${seen ? " in" : ""} ${className}`}>
+      {children}
+    </section>
+  );
+}
+
+/** The heading block at the top of every page: gradient eyebrow, big heading, muted lead. */
+export function PageHeader({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="page-head fade-in">
+      <p className="eyebrow">{eyebrow}</p>
+      <h1>{title}</h1>
+      {children && <p>{children}</p>}
+    </header>
+  );
 }
 
 export function Field({

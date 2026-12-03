@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
+import { phoenix } from "../lib/phoenix";
 import { Link } from "react-router-dom";
 import {
   ASSETS,
   backtestLiquidations,
   fundingEstimate,
   perpPosition,
-  PhoenixClient,
   profileExposure,
   type Asset,
   type Direction,
@@ -20,6 +20,7 @@ import {
   Spinner,
   Stat,
   sourceLine,
+  PageHeader,
 } from "../components/ui";
 import { useAsync } from "../lib/hooks";
 import { fmtNum, fmtPct, fmtUsd } from "../lib/format";
@@ -45,7 +46,7 @@ export function PerpLens() {
   // Real Phoenix data, read once per asset and horizon bucket.
   const candleTf = days <= 14 ? "4h" : "1d";
   const data = useAsync(async () => {
-    const ph = new PhoenixClient();
+    const ph = phoenix();
     const symbol = ASSETS[asset].phoenixSymbol;
     const [market, mark, candles, funding] = await Promise.all([
       ph.market(symbol),
@@ -110,14 +111,13 @@ export function PerpLens() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>Perp lens</h1>
-        <p className="muted">
+      <>
+        <PageHeader eyebrow="Compare" title="Perp lens">
           The same protection built the other way: as a leveraged perpetual on Phoenix. Everything
           below is computed from Phoenix's live price, funding rates and price history, so you can
           see what a perp would actually have done to you.
-        </p>
-      </div>
+        </PageHeader>
+      </>
 
       <Card>
         <div className="grid cols-2" style={{ alignItems: "start" }}>

@@ -1,13 +1,7 @@
 import { useWallet } from "@solana/wallet-adapter-react";
+import { phoenix } from "../lib/phoenix";
 import { useMemo, useState } from "react";
-import {
-  ASSETS,
-  fundingEstimate,
-  perpPosition,
-  PhoenixClient,
-  usdcToRaw,
-  type Asset,
-} from "@ballastline/engine";
+import { ASSETS, fundingEstimate, perpPosition, usdcToRaw, type Asset } from "@ballastline/engine";
 import {
   Badge,
   Button,
@@ -19,6 +13,7 @@ import {
   Spinner,
   Stat,
   sourceLine,
+  PageHeader,
 } from "../components/ui";
 import { getConnection } from "../lib/config";
 import { errorMessage, explorerTx, fmtDateTime, fmtNum, fmtRawUsd, fmtUsd } from "../lib/format";
@@ -48,14 +43,13 @@ export function UnderwriterDesk() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>Underwriter desk</h1>
-        <p className="muted">
+      <>
+        <PageHeader eyebrow="The other side" title="Underwriter desk">
           Every hedge someone buys has an underwriter on the other side: the liquidity in the pools.
           This desk shows what that side looks like across a whole ladder, how it could be offset
           with a Phoenix perp, and lets you add or take back liquidity.
-        </p>
-      </div>
+        </PageHeader>
+      </>
       <Notice tone="warning" title="Underwriting can lose money.">
         When hedgers win, the pools pay them. You earn nothing from the 2% swap fee: pm-AMM sends it
         to its DAO and to the market creator, not to liquidity providers. Mock USDC on devnet only.
@@ -104,7 +98,7 @@ function Book({ group }: { group: LadderGroup }) {
   const asset = group.underlying as Asset;
   const [leverage, setLeverage] = useState(3);
   const perp = useAsync(async () => {
-    const ph = new PhoenixClient();
+    const ph = phoenix();
     const sym = ASSETS[asset].phoenixSymbol;
     const [market, mark, funding] = await Promise.all([
       ph.market(sym),

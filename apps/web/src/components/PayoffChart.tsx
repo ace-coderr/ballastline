@@ -57,8 +57,24 @@ export function PayoffChart({ rows, spot }: { rows: PayoffRow[]; spot: number })
             </text>
           </g>
         )}
-        <path d={line(unhedged)} fill="none" stroke="var(--color-danger)" strokeWidth="2.5" />
-        <path d={line(hedged)} fill="none" stroke="var(--color-primary)" strokeWidth="2.5" />
+        <path
+          d={line(unhedged)}
+          className="draw"
+          pathLength={1}
+          fill="none"
+          stroke="var(--color-danger)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        <path
+          d={line(hedged)}
+          className="draw"
+          pathLength={1}
+          fill="none"
+          stroke="var(--color-primary)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
         {[yMin, 0, yMax].map((v, i) => (
           <text
             key={i}

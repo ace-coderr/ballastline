@@ -21,6 +21,7 @@ import {
   Spinner,
   Stat,
   sourceLine,
+  PageHeader,
 } from "../components/ui";
 import { PayoffChart } from "../components/PayoffChart";
 import { CONFIG, getConnection } from "../lib/config";
@@ -195,18 +196,17 @@ export function HedgeBuilder() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>Build a hedge</h1>
-        <p className="muted">
+      <>
+        <PageHeader eyebrow="Step 2 · Hedge" title="Build a hedge">
           Tell us what price risk you carry. We turn it into a few protection tickets whose cost is
           fixed up front: that cost is the most you can lose on the hedge, and nothing can be
           liquidated.
-        </p>
+        </PageHeader>
         <p className="small muted">
           {fromProfile ? "Filled in from your exposure. " : "Not sure how big your exposure is? "}
           <Link to="/exposure">{fromProfile ? "Review your exposure" : "Work it out first"}</Link>
         </p>
-      </div>
+      </>
 
       <div className="grid cols-2" style={{ alignItems: "start" }}>
         <Card>

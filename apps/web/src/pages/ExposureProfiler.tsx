@@ -1,12 +1,7 @@
 import { useMemo, useState } from "react";
+import { phoenix } from "../lib/phoenix";
 import { Link } from "react-router-dom";
-import {
-  ASSETS,
-  PhoenixClient,
-  profileExposure,
-  type Asset,
-  type Direction,
-} from "@ballastline/engine";
+import { ASSETS, profileExposure, type Asset, type Direction } from "@ballastline/engine";
 import {
   Card,
   ErrorState,
@@ -16,6 +11,7 @@ import {
   Spinner,
   Stat,
   sourceLine,
+  PageHeader,
 } from "../components/ui";
 import { fmtNum, fmtPct, fmtUsd } from "../lib/format";
 import { useAsync } from "../lib/hooks";
@@ -66,7 +62,7 @@ export function ExposureProfiler() {
 
   // Live price and real daily history, read from Phoenix.
   const data = useAsync(async () => {
-    const ph = new PhoenixClient();
+    const ph = phoenix();
     const sym = ASSETS[asset].phoenixSymbol;
     const [mark, candles] = await Promise.all([ph.markPrice(sym), ph.candles(sym, "1d", 365)]);
     return { mark, candles };
@@ -102,13 +98,12 @@ export function ExposureProfiler() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>Your exposure</h1>
-        <p className="muted">
+      <>
+        <PageHeader eyebrow="Step 1 · Exposure" title="Your exposure">
           Start here. Tell us what you buy or hold, in the units you actually use, and we translate
           it into what is at stake at today's live price and what a normal swing could cost you.
-        </p>
-      </div>
+        </PageHeader>
+      </>
 
       <div className="grid cols-2" style={{ alignItems: "start" }}>
         <Card>

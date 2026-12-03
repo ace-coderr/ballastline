@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Button, Card, ErrorState, Notice, Spinner } from "../components/ui";
+import { Badge, Button, Card, ErrorState, Notice, Spinner, PageHeader } from "../components/ui";
 import { CONFIG } from "../lib/config";
 import { explorerTx, shortAddr } from "../lib/format";
 import { useAsync } from "../lib/hooks";
@@ -118,15 +118,14 @@ export function AgentAccess() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>Agent access</h1>
-        <p className="muted">
+      <>
+        <PageHeader eyebrow="For agents" title="Agent access">
           Everything the app does is also available to software agents through an MCP server. An
           agent can profile an exposure, read the live ladders, price a hedge, build the unsigned
           transactions and check settlement, and it pays for the two priced answers per call with
           x402. Devnet only, mock USDC.
-        </p>
-      </div>
+        </PageHeader>
+      </>
 
       <Card>
         <h2>Connect</h2>

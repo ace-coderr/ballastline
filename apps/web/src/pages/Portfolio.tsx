@@ -10,6 +10,7 @@ import {
   Notice,
   Spinner,
   Stat,
+  PageHeader,
 } from "../components/ui";
 import { getConnection } from "../lib/config";
 import {
@@ -81,12 +82,11 @@ export function Portfolio() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>Portfolio</h1>
-        <p className="muted">
+      <>
+        <PageHeader eyebrow="Your tickets" title="Portfolio">
           Everything this wallet holds in Ballastline markets, read from Solana devnet.
-        </p>
-      </div>
+        </PageHeader>
+      </>
 
       {data.loading && !data.data && <Spinner label="Reading your tickets from devnet…" />}
       {data.error && <ErrorState message={data.error} onRetry={data.reload} />}

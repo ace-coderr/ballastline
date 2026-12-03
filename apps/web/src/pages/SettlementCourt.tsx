@@ -10,6 +10,7 @@ import {
   ErrorState,
   Notice,
   Spinner,
+  PageHeader,
 } from "../components/ui";
 import { getConnection } from "../lib/config";
 import {
@@ -66,15 +67,14 @@ export function SettlementCourt() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>Settlement court</h1>
-        <p className="muted">
+      <>
+        <PageHeader eyebrow="Settlement" title="Settlement court">
           How every market gets its answer. After a market ends, anyone can propose the outcome with
           a cash bond and show their evidence. If nobody disputes it in time, it settles. If someone
           does, or if the price sources do not check out, a published 2-of-3 resolver set decides
           and the wrong side's bond is slashed.
-        </p>
-      </div>
+        </PageHeader>
+      </>
       <Notice tone="info" title="Be clear about the trust here.">
         In this devnet demo all three resolver keys are controlled by the Ballastline team. The
         settler program can be upgraded by one devnet key. Both are listed in the README. Nothing

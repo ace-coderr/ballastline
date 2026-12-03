@@ -120,14 +120,13 @@ export function WalletButton() {
   return (
     <div className="wallet-menu">
       <button
-        className="btn secondary small"
+        className="wallet-pill"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
+        aria-label={`Wallet ${shortAddr(publicKey.toBase58())} on Devnet`}
       >
         <span className="mono">{shortAddr(publicKey.toBase58())}</span>
-        <span className="muted">
-          {bal.usdc !== null ? `${fmtNum(Number(bal.usdc))} mUSDC` : "…"}
-        </span>
+        <span className="tag-devnet">Devnet</span>
       </button>
       {open && (
         <div className="wallet-pop card">

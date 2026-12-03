@@ -1,9 +1,9 @@
 import { useMemo } from "react";
+import { phoenix } from "../lib/phoenix";
 import { Link } from "react-router-dom";
 import {
   impliedDistribution,
   PHOENIX_SYMBOL,
-  PhoenixClient,
   poolValueUsd,
   type Underlying,
 } from "@ballastline/engine";
@@ -16,6 +16,7 @@ import {
   Notice,
   Spinner,
   sourceLine,
+  PageHeader,
 } from "../components/ui";
 import { getConnection } from "../lib/config";
 import { explorerAddr, fmtDateTime, fmtPct, fmtUsd, shortAddr } from "../lib/format";
@@ -37,14 +38,13 @@ export function LadderMarkets() {
 
   return (
     <div className="stack">
-      <div>
-        <h1>Ladder markets</h1>
-        <p className="muted">
+      <>
+        <PageHeader eyebrow="Live markets" title="Ladder markets">
           Each ladder is a row of yes/no markets on the same price, at different strike levels. The
           chance shown is what the pool currently implies, read live from the PREDICT pm-AMM on
           Solana devnet.
-        </p>
-      </div>
+        </PageHeader>
+      </>
       {ladders.loading && !ladders.data && <Spinner label="Reading markets from Solana devnet…" />}
       {ladders.error && <ErrorState message={ladders.error} onRetry={ladders.reload} />}
       {ladders.data && live.length === 0 && (
@@ -73,7 +73,7 @@ function LadderCard({ g, now }: { g: LadderGroup; now: number }) {
   const funded = g.markets.filter((m) => m.funded);
   const sym = PHOENIX_SYMBOL[g.underlying as Underlying];
   const price = useAsync(
-    () => (sym ? new PhoenixClient().markPrice(sym) : Promise.reject(new Error("unsupported"))),
+    () => (sym ? phoenix().markPrice(sym) : Promise.reject(new Error("unsupported"))),
     [g.underlying],
   );
   const dist = useMemo(

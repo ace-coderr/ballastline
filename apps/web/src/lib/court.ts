@@ -1,4 +1,5 @@
 /** Data and actions for the Settlement Court page. */
+import { phoenix } from "./phoenix";
 import {
   ComputeBudgetProgram,
   TransactionMessage,
@@ -18,7 +19,6 @@ import {
   fetchPmMarkets,
   fetchSettlementSlots,
   listMarketRules,
-  PhoenixClient,
   sha256Text,
   tokenBalance,
   verifyEvidence,
@@ -139,7 +139,7 @@ async function sendIx(
 export async function gatherEvidence(conn: Connection, m: CourtMarket): Promise<CollectedEvidence> {
   return collectEvidence({
     conn,
-    phoenix: new PhoenixClient(),
+    phoenix: phoenix(),
     market: m.rules.pmMarket,
     rules: m.rules,
   });
