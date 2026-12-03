@@ -1,0 +1,116 @@
+# Ballastline self-audit
+
+Written 3 December 2026 by the builders, against commit `93e0465` and the live devnet deployment. This is **not** an independent audit. It lists what we checked, what we found, what we fixed, and what is still open or only accepted. Findings we found by running the system are marked with how we found them.
+
+Everything is devnet and mock USDC. No finding here involves real funds.
+
+## Scope and method
+
+| Area                                 | What we did                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settler program (`programs/settler`) | Read every instruction; 48 Rust tests including adversarial cases; ran the full lifecycle and a real dispute with escalation on devnet (`docs/lifecycle.md`). |
+| Engine (`packages/engine`)           | 87 unit and property tests; compared model quotes with on-chain simulations; compared premium paid with the quote on real purchases.                          |
+| Web app (`apps/web`)                 | Bought real protection and claimed winnings in a browser with the in-app test wallet; exercised every page against live data.                                 |
+| Agent API (`apps/api`)               | 15 tests for payment verification; real paid MCP and REST calls against the live Vercel deployment; anonymous access check.                                   |
+| Operations                           | GitHub Actions (factory, settlement watcher, CI, Pages), key handling, devnet SOL and mock USDC budgets.                                                      |
+
+Not covered: a formal verification, a third-party review, mainnet behaviour, load testing, and the Phantom and Solflare browser extensions (the wallet adapter is wired for both; only the in-app test wallet has been driven end to end).
+
+## Summary
+
+| #   | Area    | Finding                                                                                         | Severity | Status                   |
+| --- | ------- | ----------------------------------------------------------------------------------------------- | -------- | ------------------------ |
+| P1  | pm-AMM  | `withdraw_liquidity` is refused after a market resolves; our recycling stopped recovering money | High     | Fixed (found by running) |
+| S1  | Settler | A stale price could finalise a market                                                           | High     | Fixed                    |
+| S2  | Settler | Bond is a flat $1 whatever the market holds                                                     | Medium   | Open (demo parameter)    |
+| S3  | Settler | Prices and their freshness are attested by the proposer, not checked on chain                   | Medium   | Accepted, mitigated      |
+| S4  | Settler | Resolvers (2 of 3) and the upgrade key are all controlled by the team                           | Medium   | Accepted, disclosed      |
+| S5  | Settler | Demo dispute window is 120 seconds                                                              | Low      | Open (demo parameter)    |
+| S6  | Settler | A stalled escalation leaves a market unresolved for 7 days, then bonds refund but it stays open | Low      | Accepted                 |
+| S7  | Settler | Settlements from before the freshness flag cannot be decoded by current clients                 | Low      | Accepted (devnet only)   |
+| E1  | Engine  | Float quote model was 0.4 to 1.0% more generous than the chain                                  | Medium   | Fixed                    |
+| E2  | Engine  | Rungs under about 5% chance fail on chain (`InsufficientVault`)                                 | Medium   | Fixed                    |
+| E3  | Engine  | One swap uses about 620k compute units; naive packing failed                                    | Medium   | Fixed                    |
+| E4  | Engine  | A single dropped Phoenix request aborted a whole factory run                                    | Medium   | Fixed (found by running) |
+| E5  | Engine  | Diesel hedged with WTI crude assumes a 1.0 hedge ratio                                          | Medium   | Disclosed in the UI      |
+| M1  | Markets | Thin pools: a large hedge moves the price a lot                                                 | High     | Mitigated, depth open    |
+| W1  | Web     | Public RPC rate limits broke the page                                                           | Medium   | Fixed                    |
+| W2  | Web     | The page failed instead of saying no ladder was live                                            | Medium   | Fixed                    |
+| W3  | Web     | Phantom and Solflare not tested                                                                 | Medium   | Open                     |
+| W4  | Web     | The in-app test wallet keeps its key in browser storage                                         | Low      | Accepted (test only)     |
+| A1  | API     | Payment taken only after the paid work succeeds                                                 | n/a      | By design, tested        |
+| A2  | API     | Fee payer could be drained by a crafted payment transaction                                     | High     | Prevented, 15 tests      |
+| A3  | API     | One payment could buy two answers by racing two instances                                       | Low      | Accepted                 |
+| A4  | API     | Rate limiting is per instance, not global                                                       | Low      | Accepted                 |
+| O1  | Ops     | GitHub's cron did not fire for hours                                                            | High     | Fixed (watchers)         |
+| O2  | Ops     | Mock USDC and devnet SOL are scarce                                                             | Medium   | Open, budgeted           |
+
+## Settler program
+
+**What it does.** pm-AMM's `resolve_market` can only be called by a market's authority, and the authority can never be changed. The settler creates every Ballastline market itself, so it is the authority. It resolves a market only through a bonded proposal, a dispute window, and (when contested) a 2-of-3 resolver vote. See `docs/settler.md`.
+
+**Checked and holding.** Only the compiled-in factory key can register markets. Rules are immutable once written. A proposal needs `now >= expiry` and the outcome must match the attested prices when the two sources agree. A dispute must come strictly inside the window and carry the opposite outcome. `finalize` needs: window elapsed, no dispute, sources agree, sources fresh. Bond movements check that the destination token account belongs to the right owner. Arithmetic uses checked operations; the tolerance comparison is exercised at `u64::MAX`.
+
+**S1, fixed.** The first design let a price that was hours old count towards settlement; around a weekend or a closed market that could settle a market on a price that no longer applied. Now a price counts only if its own timestamp lies within `[expiry - max age, expiry + 30 min]` (Phoenix 2 minutes, Pyth 5 minutes before expiry). The proposer attests freshness on chain as `sources_fresh`; `finalize` refuses when it is false (`SourcesStale`), and the market goes to the resolvers. The evidence file lists every source's age and whether it counted. The program was upgraded in place on devnet; the 48 tests include stale-source cases.
+
+**S2, open.** The proposer's bond and the disputer's matching bond are a flat $1 in the demo. In a market with real money in it the bond should scale with what the market holds, otherwise a wrong proposal can be worth the bond. We left it as a per-market rule (it is already a parameter in `MarketRules`) but the factory does not scale it yet.
+
+**S3, accepted and mitigated.** The program cannot fetch prices; it stores what the proposer attests. Security therefore rests on anyone being able to dispute inside the window. Mitigation: every proposal carries a SHA-256 of a published evidence file (`evidence` branch), and `scripts/src/verify-evidence.ts` re-derives the outcome from the file. The Settlement Court shows each source's age and whether it counted.
+
+**S4, accepted and disclosed.** The three resolver keys are all held by the team, and the settler's upgrade authority is a single devnet key (`6j24VV…HVo`) that is never in CI. Both are stated in the README trust table. Post-hackathon plan: independent resolvers, then a multisig with a timelock, then renouncing the upgrade authority.
+
+**S5, S6, S7.** The 120-second dispute window is a demo setting so a live demo can finish; real markets want hours. After a stalled dispute `refund_stalled` returns every bond after 7 days but the market stays unresolved until someone proposes again. Settlement accounts created before `sources_fresh` existed are shown as "older settlement format".
+
+## pm-AMM dependency
+
+**P1, fixed (high impact, found by running it).** Our factory recycles mock USDC by unwinding expired liquidity before creating the next ladder. After the settler resolved markets, the unwind started failing for all of them: pm-AMM's `withdraw_liquidity` returns `MarketAlreadyResolved`. The liquidity wallet dropped from $300 to $100 with no way to recover it through the withdrawal path. The program's own docs show the way out: `claim_lp_residuals` is allowed after resolution and hands the provider its YES and NO tokens, which `redeem_pair` turns back into USDC. We added `buildClaimLpResidualsIx`, taught `reclaim` to use it for resolved markets, and the underwriter desk uses the same path. About $600 came back. Lesson recorded for anyone building on pm-AMM: **unwind liquidity before resolution if you can, and after resolution use `claim_lp_residuals`, not `withdraw_liquidity`.**
+
+Other things about pm-AMM we depend on and cannot change: the program is unaudited and holds all trading funds; its swap fee goes to its DAO and the market creator, so **liquidity providers earn no fees** and can lose money (the underwriter desk says so); pools can be thin.
+
+## Pricing engine
+
+- **E1.** The float model of a swap quote was up to 1.0% more generous than the chain. The plan now uses the exact on-chain simulation and spends proportionally more to hit the target payout. On the first browser purchase the premium paid matched the quote to the micro-dollar.
+- **E2.** Rungs under about 5% chance often cannot be bought at useful size. The solver skips them; a failed quote is dropped with a note instead of showing a guess.
+- **E3.** `packTransactions` is compute-aware (two swaps per transaction, 1.4M units for a first liquidity deposit).
+- **E4.** `PhoenixClient` now retries twice on network blips and 5xx/429. Found when a factory run died on "fetch failed" with a perfectly healthy API (our development machine's DNS lookup failed intermittently).
+- **E5.** "Fuel" is hedged with WTI crude. Diesel is not crude; the default ratio of 1.0 is an assumption and the basis-risk note appears on the profiler, the builder and in the MCP output. A different ratio can be entered.
+
+## Market depth (M1)
+
+A ladder's pools are small, so a hedge of tens of SOL moves them. We modelled it: for a roughly 20 SOL hedge, price impact is large at $40 per strike, about 15% near $250 and about 10% at $400. What is in place: price impact is computed per ticket from the exact quote and shown; above 10% it warns; above 15% the plan suggests the largest size that fits and the visitor must tick a confirmation to go larger; above 30% the confirmation is stronger. The factory now defaults to 7 strikes and $100 per strike. **Still open:** real depth is limited by the mock USDC we can obtain (the official faucet gives $1,000 per wallet per hour), not by code.
+
+## Web app
+
+- **W1.** The page produced hundreds of 429s from the public RPC until reads used `getMultipleAccounts` and covered only recent markets; retries were added to data hooks.
+- **W2.** With nothing live, pages now say "no live ladder right now" and the Hedge Builder lists which assets have one.
+- **W3.** Phantom and Solflare: wired, **not tested**. The in-app Devnet Test Wallet is clearly labelled and was used for every browser purchase and claim.
+- **W4.** That test wallet stores its key in the browser. It is for devnet only and says so; do not import a real key.
+- Verified in the browser: Exposure Profiler (live price, 364 days of real daily history, hand-off to the builder), Hedge Builder purchase, Portfolio claim (one transaction, balance 901.34 to 1,001.11), Perp Lens (real Phoenix data), Underwriter Desk (book, perp offset preview), Agent Access (live calls).
+
+## Agent API (MCP and x402)
+
+Deployed at `https://ballastline-api.vercel.app` (Vercel functions built from `apps/api`).
+
+- **Anonymous access.** Checked from a clean client: `/api/health`, `/mcp` (initialize, tools/list, tool calls) and the REST routes answer without any Vercel login; CORS allows the Pages origin.
+- **A1.** Payments follow the x402 v2 Solana `exact` scheme, with the server as its own fee payer (no third-party facilitator, because the pm-AMM mock USDC is not Circle's). The server verifies the payment, **runs the work, and only then submits the payment**. A failed call, such as "no live ladder", is never charged; this was observed on the live deployment.
+- **A2.** The fee payer's SOL is the only thing at risk, and a crafted transaction cannot reach it. The server rejects any transaction where the fee payer appears in an instruction, where more than one token transfer matches, where the mint, destination, payer account or amount is wrong, where the compute limit exceeds 400,000 or the price exceeds 50,000 micro-lamports, where any program outside compute-budget, SPL Token (`TransferChecked` only) and Memo appears, or where simulation with signature checks fails. 15 tests cover each case. The fee-payer key lives only in the Vercel environment and holds 0.05 devnet SOL.
+- **A3, accepted.** Two simultaneous requests carrying the same payment could both pass verification on different serverless instances; settlement refuses duplicates on chain, but the loser of a race can still get one answer. The data is public market data and the price is one cent of mock USDC.
+- **A4, accepted.** The request limiter is per instance and best effort. Real cost control is that expensive answers are paid and the rest are reads.
+- Paid calls recorded on chain: `2e97YBST…` (local) and `3R1hDZMX…` (Vercel, over MCP).
+
+## Operations
+
+- **O1.** GitHub's schedule did not fire for more than four hours. Fix: every factory run starts a settlement watcher (a manually dispatched workflow that checks every 45 seconds for the ladder's lifetime). A job can run about six hours, so `settle.yml` now takes `chain_until` and starts its own successor, which covers long-dated ladders. The 5-minute cron remains only as a backstop.
+- CI failed twice early (Prettier, then `cargo fmt`). A pre-push hook now runs formatting, lint, types and `cargo fmt`. CI and Pages were green on every push since.
+- **Keys.** The settler upgrade key is never in CI. CI holds the factory, liquidity and settle-bot keys; Vercel holds the API fee-payer key. All are devnet keys; none is in the repository.
+- **O2.** Devnet SOL (about 0.035 per market, 1.1 refundable for a program upgrade) and mock USDC are the constraints. The factory refuses early when funds are short rather than failing halfway.
+
+## What is real, what is mocked, what you must trust
+
+| Real                                                                                                                                                | Mocked or devnet                                   | Trusted                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Phoenix mark prices, funding and candles; Pyth push-oracle prices; pm-AMM trading and settlement transactions; the settler program and its evidence | All money (pm-AMM mock USDC); the network (devnet) | Factory key; 2-of-3 resolvers; settler upgrade key; pm-AMM (unaudited); the proposer's attestation, bounded by disputes |
+
+## Remaining before submission
+
+Long-dated ladders live for the whole judging window (created Sunday 6 December; the app and API already say "no live ladder right now" when none is live); test Phantom and Solflare; scale the bond with market size or document the choice for judges. This file will be updated after the Sunday run.

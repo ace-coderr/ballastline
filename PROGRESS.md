@@ -221,3 +221,22 @@ Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-
 - Devnet SOL is the scarce resource: a program upgrade needs a 1.1 SOL buffer (refunded), each market costs about 0.035 SOL. Deployer holds about 0.5 SOL.
 
 **Not built yet:** Exposure Profiler, Perp Lens, Portfolio, Underwriter Desk, Agent Access pages; MCP server and x402; AUDIT.md; full README and SUBMISSION.md; GitHub Pages deploy of the new app not yet checked live; Phantom/Solflare extension test.
+
+## Session log: agent layer, desks, docs (2026-12-03)
+
+**Done**
+
+1. Exposure Profiler (live Phoenix price, real daily history, basis note) wired into the Hedge Builder.
+2. Factory: `--expires-at` for long-dated ladders (commodity expiry must sit an hour inside an open CME session), `--max-live`, 7 strikes and $100 per strike by default. `settle.yml` has `chain_until` so a watcher starts its successor.
+3. Shared desk code (ladders, positions, planning, purchase transactions) moved into the engine; web and API use the same code.
+4. MCP server (8 tools) and x402 pay-per-quote on Vercel at https://ballastline-api.vercel.app. Merchant-sponsored x402 v2 Solana `exact`; payment taken only after the work succeeds. 15 payment tests. Real paid calls on devnet: local `2e97YBST…`, Vercel over MCP `3R1hDZMX…`. Anonymous access verified (no Vercel login wall). A failed call is not charged (payer balance checked).
+5. Agent Access page and Underwriter Desk (book at each final price, Phoenix offset preview, deposit, take back).
+6. AUDIT.md, README, docs/architecture.md, docs/mcp.md, SUBMISSION.md.
+
+**Found by running it**
+
+- pm-AMM refuses `withdraw_liquidity` after resolution; `claim_lp_residuals` recovers the stake. Our recycling had silently stopped recovering mock USDC; fixed, about $600 recovered.
+- Node `fetch` to Phoenix failed intermittently (DNS). `getJson` now retries.
+- Pool depth: a ~20 SOL hedge needs about $250 to $400 per strike for under 15% to 10% impact.
+
+**Still to do:** long-dated ladders on Sunday 6 Dec (needs decision on depth and mock USDC), Phantom/Solflare test (user), demo video, update AUDIT.md after Sunday.

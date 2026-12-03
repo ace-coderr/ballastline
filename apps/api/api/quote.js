@@ -88973,7 +88973,8 @@ var DEFAULT_PAY_TO = "7rCkU1PMPBqVppenFBChYyxBd7JDZciPqZyQtvhNskwY";
 var DEFAULT_ORIGINS = ["https://ace-coderr.github.io", "http://localhost:5173"];
 function parseKey(raw) {
   const bytes = JSON.parse(raw);
-  if (!Array.isArray(bytes) || bytes.length !== 64) throw new Error("API_FEE_PAYER_KEY must be a 64-number JSON array");
+  if (!Array.isArray(bytes) || bytes.length !== 64)
+    throw new Error("API_FEE_PAYER_KEY must be a 64-number JSON array");
   return import_web311.Keypair.fromSecretKey(Uint8Array.from(bytes));
 }
 function loadConfig(env = process.env) {
@@ -89032,7 +89033,8 @@ async function verifyPayment(conn2, cfg, payload) {
     throw new PaymentError("transaction_not_decodable");
   }
   const msg = tx.message;
-  if (msg.addressTableLookups.length > 0) throw new PaymentError("address_lookup_tables_not_allowed");
+  if (msg.addressTableLookups.length > 0)
+    throw new PaymentError("address_lookup_tables_not_allowed");
   const keys = msg.staticAccountKeys;
   if (!keys[0].equals(feePayer.publicKey)) throw new PaymentError("wrong_fee_payer");
   if (msg.header.numRequiredSignatures !== 2) throw new PaymentError("unexpected_signer_count");
@@ -89048,7 +89050,8 @@ async function verifyPayment(conn2, cfg, payload) {
     if (program.equals(import_web312.ComputeBudgetProgram.programId)) {
       const tag = data[0];
       if (tag === 2) {
-        if (data.readUInt32LE(1) > MAX_COMPUTE_UNITS) throw new PaymentError("compute_limit_too_high");
+        if (data.readUInt32LE(1) > MAX_COMPUTE_UNITS)
+          throw new PaymentError("compute_limit_too_high");
       } else if (tag === 3) {
         if (data.readBigUInt64LE(1) > BigInt(MAX_PRICE_MICROLAMPORTS))
           throw new PaymentError("compute_price_too_high");
@@ -89056,7 +89059,8 @@ async function verifyPayment(conn2, cfg, payload) {
     } else if (program.equals(MEMO_PROGRAM)) {
       if (data.length > 256) throw new PaymentError("memo_too_long");
     } else if (program.equals(TOKEN_PROGRAM_ID)) {
-      if (data[0] !== 12 || data.length !== 10) throw new PaymentError("token_instruction_not_allowed");
+      if (data[0] !== 12 || data.length !== 10)
+        throw new PaymentError("token_instruction_not_allowed");
       const [source, mint, dest, authority] = ix.accountKeyIndexes.map((i) => keys[i]);
       if (!mint.equals(DEVNET_USDC_MINT)) throw new PaymentError("wrong_mint");
       if (!dest.equals(destination)) throw new PaymentError("wrong_destination");
@@ -89089,7 +89093,8 @@ async function settlePayment(conn2, v) {
       const { value } = await conn2.getSignatureStatuses([signature]);
       const st = value[0];
       if (st?.err) throw new PaymentError(`settlement_failed: ${JSON.stringify(st.err)}`);
-      if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) break;
+      if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized"))
+        break;
       if (Date.now() - start > 45e3) throw new PaymentError("settlement_timeout");
       await new Promise((r) => setTimeout(r, 1e3));
     }
@@ -97201,8 +97206,12 @@ var EMPTY_COMPLETION_RESULT = {
 // src/schemas.ts
 var import_web313 = __toESM(require_index_cjs());
 var asset = external_exports.enum(["WTI", "GOLD", "COPPER", "SOL"]).describe("What the price risk is in");
-var direction = external_exports.enum(["cost-rises", "value-falls"]).describe("cost-rises: you buy it and a higher price hurts. value-falls: you hold it and a lower price hurts.");
-var unit = external_exports.string().min(1).max(20).describe("Unit key for the asset. WTI: L (litres of diesel) or bbl. GOLD: g, oz. COPPER: kg, lb, t. SOL: SOL.");
+var direction = external_exports.enum(["cost-rises", "value-falls"]).describe(
+  "cost-rises: you buy it and a higher price hurts. value-falls: you hold it and a lower price hurts."
+);
+var unit = external_exports.string().min(1).max(20).describe(
+  "Unit key for the asset. WTI: L (litres of diesel) or bbl. GOLD: g, oz. COPPER: kg, lb, t. SOL: SOL."
+);
 var quantity = external_exports.number().positive().max(1e9).describe("How much, in `unit`");
 var wallet = external_exports.string().refine((s) => {
   try {
@@ -97225,7 +97234,9 @@ var quoteShape = {
   quantity,
   unit,
   direction,
-  coverage: external_exports.number().min(0.05).max(1).optional().describe("Share of the exposure to protect, 0.05 to 1 (default 1). Ignored if budget_usd is set."),
+  coverage: external_exports.number().min(0.05).max(1).optional().describe(
+    "Share of the exposure to protect, 0.05 to 1 (default 1). Ignored if budget_usd is set."
+  ),
   budget_usd: external_exports.number().positive().max(1e6).optional().describe("Spend at most this many mock USDC instead"),
   ladder: external_exports.string().max(60).optional().describe("Ladder key such as SOL@1765900000 (default: nearest live expiry)")
 };
@@ -97551,7 +97562,7 @@ async function compareWithPerpTool(conn2, a) {
     );
   } catch {
   }
-  let protection = null;
+  let protection;
   try {
     const hp = await plan(conn2, { ...a, horizon_days: days }, QUOTER);
     protection = {
@@ -97604,7 +97615,9 @@ async function guarded(fn) {
     return await fn();
   } catch (e) {
     if (e instanceof ToolError) return fail(`${e.code}: ${e.message}`);
-    return fail(`Something went wrong reading live data: ${e instanceof Error ? e.message : String(e)}`);
+    return fail(
+      `Something went wrong reading live data: ${e instanceof Error ? e.message : String(e)}`
+    );
   }
 }
 function paidTool(ctx, name, description, work) {
@@ -97617,7 +97630,8 @@ function paidTool(ctx, name, description, work) {
       payment,
       () => work(args)
     );
-    if (r.kind === "not-configured") return fail("payments_not_configured: this deployment cannot take payments yet.");
+    if (r.kind === "not-configured")
+      return fail("payments_not_configured: this deployment cannot take payments yet.");
     if (r.kind === "payment-required") {
       const body = r.body;
       return {
@@ -97760,7 +97774,14 @@ function cors(req, res, cfg) {
     "payment-required,payment-response,x-payment-response"
   );
 }
-var NUMERIC = /* @__PURE__ */ new Set(["quantity", "horizon_days", "hedge_ratio", "coverage", "budget_usd", "leverage"]);
+var NUMERIC = /* @__PURE__ */ new Set([
+  "quantity",
+  "horizon_days",
+  "hedge_ratio",
+  "coverage",
+  "budget_usd",
+  "leverage"
+]);
 function parseArgs(shape, req) {
   const url2 = new URL(req.url ?? "/", "http://x");
   const raw = req.method === "POST" && req.body && typeof req.body === "object" ? { ...req.body } : Object.fromEntries(url2.searchParams);
@@ -97801,7 +97822,12 @@ function makeHandler(route) {
     const ip = ipOf(req);
     const paid = route === "quote" || route === "distribution";
     if (limited(ip, paid ? "paid" : "free", paid ? 30 : 120)) {
-      send(res, 429, { error: "rate_limited", message: "Too many requests; slow down and retry in a minute." }, { "retry-after": "60" });
+      send(
+        res,
+        429,
+        { error: "rate_limited", message: "Too many requests; slow down and retry in a minute." },
+        { "retry-after": "60" }
+      );
       return;
     }
     try {
@@ -97817,13 +97843,26 @@ function makeHandler(route) {
           priceMockUsdc: Number(cfg.priceRaw) / 1e6,
           payTo: cfg.payTo.toBase58(),
           feePayer: cfg.feePayer?.publicKey.toBase58() ?? null,
-          tools: ["profile_exposure", "list_ladders", "quote_hedge", "implied_distribution", "build_hedge_tx", "get_positions", "get_settlement_status", "compare_with_perp"]
+          tools: [
+            "profile_exposure",
+            "list_ladders",
+            "quote_hedge",
+            "implied_distribution",
+            "build_hedge_tx",
+            "get_positions",
+            "get_settlement_status",
+            "compare_with_perp"
+          ]
         });
         return;
       }
       if (route === "mcp") {
         if (req.method !== "POST") {
-          send(res, 405, { jsonrpc: "2.0", error: { code: -32e3, message: "Use POST (stateless streamable HTTP)." }, id: null });
+          send(res, 405, {
+            jsonrpc: "2.0",
+            error: { code: -32e3, message: "Use POST (stateless streamable HTTP)." },
+            id: null
+          });
           return;
         }
         const server = buildServer({ conn: conn2, cfg });
@@ -97869,7 +97908,10 @@ function makeHandler(route) {
         () => isQuote ? quoteHedgeTool(conn2, args) : impliedDistributionTool(conn2, args)
       );
       if (r.kind === "not-configured") {
-        send(res, 503, { error: "payments_not_configured", message: "This deployment cannot take payments yet." });
+        send(res, 503, {
+          error: "payments_not_configured",
+          message: "This deployment cannot take payments yet."
+        });
       } else if (r.kind === "payment-required") {
         send(res, 402, r.body, { "payment-required": encodeHeader(r.body) });
       } else {
