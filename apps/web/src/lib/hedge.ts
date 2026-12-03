@@ -180,6 +180,14 @@ export interface PurchaseResult {
   quotedMaxRaw: bigint;
   /** When the tickets end, so the receipt does not depend on the live plan on screen. */
   expiryTs: number;
+  /** Tokens this purchase actually added, per ticket. */
+  tickets: {
+    marketId: string;
+    strike: number;
+    side: "yes" | "no";
+    tokensRaw: bigint;
+    costRaw: bigint;
+  }[];
 }
 
 export async function usdcBalanceOf(conn: Connection, owner: PublicKey): Promise<bigint> {
@@ -212,6 +220,10 @@ export async function purchaseHedge(
     throw new HedgeError("Not enough mock USDC in this wallet for the maximum cost.");
   }
   const byId = new Map(hp.group.markets.map((m) => [m.rules.pmMarket.toBase58(), m]));
+  // Token balances before buying, so the receipt records exactly what this purchase added.
+  const preTickets = await Promise.all(
+    hp.plan.tickets.map((t) => tokenBalance(conn, ticketAta(byId.get(t.marketId)!, t.side, buyer))),
+  );
   const groups: TransactionInstruction[][] = [];
   for (const t of hp.plan.tickets) {
     const m = byId.get(t.marketId)!;
@@ -252,12 +264,25 @@ export async function purchaseHedge(
     signatures.push(sig);
   }
   const after = await usdcBalanceOf(conn, buyer);
+  const post = await Promise.all(
+    hp.plan.tickets.map((t) => tokenBalance(conn, ticketAta(byId.get(t.marketId)!, t.side, buyer))),
+  );
   return {
     signatures,
     premiumPaidRaw: before - after,
     quotedMaxRaw: hp.plan.maxCostRaw,
     expiryTs: hp.group.expiryTs,
+    tickets: hp.plan.tickets.map((t, i) => ({
+      marketId: t.marketId,
+      strike: t.strike,
+      side: t.side,
+      tokensRaw: post[i]! - preTickets[i]!,
+      costRaw: t.costRaw,
+    })),
   };
 }
+
+const ticketAta = (m: LadderGroup["markets"][number], side: "yes" | "no", owner: PublicKey) =>
+  getAssociatedTokenAddressSync(side === "yes" ? m.state.yesMint : m.state.noMint, owner, true);
 
 export { CONFIG };

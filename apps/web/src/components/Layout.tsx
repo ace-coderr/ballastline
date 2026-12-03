@@ -7,6 +7,7 @@ const LINKS: { to: string; label: string }[] = [
   { to: "/hedge", label: "Hedge builder" },
   { to: "/markets", label: "Ladder markets" },
   { to: "/court", label: "Settlement court" },
+  { to: "/portfolio", label: "Portfolio" },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {

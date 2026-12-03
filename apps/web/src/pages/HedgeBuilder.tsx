@@ -36,6 +36,7 @@ import {
 } from "../lib/hedge";
 import { useAsync, useNow, usePolling } from "../lib/hooks";
 import { loadLadders, type LadderGroup } from "../lib/ladders";
+import { saveReceipt } from "../lib/portfolio";
 import { notifyBalancesChanged, requestMockUsdc, useBalances } from "../wallet/useBalances";
 
 const ASSET_OPTIONS: { value: Asset; label: string; defaultDirection: Direction; blurb: string }[] =
@@ -477,6 +478,29 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
         setStatus,
       );
       setResult(res);
+      saveReceipt({
+        id: res.signatures[0] ?? crypto.randomUUID(),
+        wallet: wallet.publicKey.toBase58(),
+        boughtAt: new Date().toISOString(),
+        asset: hp.exposure.asset,
+        direction: hp.exposure.direction,
+        quantity: hp.exposure.userQuantity,
+        unit: hp.exposure.userUnit,
+        underlyingUnits: hp.exposure.underlyingUnits,
+        spot: hp.spot.value,
+        spotSource: `${hp.spot.source}, read ${hp.spot.fetchedAt}`,
+        expiryTs: res.expiryTs,
+        premiumPaidRaw: res.premiumPaidRaw.toString(),
+        quotedMaxRaw: res.quotedMaxRaw.toString(),
+        signatures: res.signatures,
+        tickets: res.tickets.map((t) => ({
+          marketId: t.marketId,
+          strike: t.strike,
+          side: t.side,
+          tokensRaw: t.tokensRaw.toString(),
+          costRaw: t.costRaw.toString(),
+        })),
+      });
       notifyBalancesChanged();
     } catch (e) {
       const msg = errorMessage(e);
