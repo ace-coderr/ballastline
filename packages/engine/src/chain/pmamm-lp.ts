@@ -78,3 +78,27 @@ export async function buildRedeemPairIx(
     })
     .instruction();
 }
+
+/**
+ * After a market resolves, `withdraw_liquidity` is refused ("Market already resolved"), but the
+ * LP's stake is still recoverable: `claim_lp_residuals` is allowed at any time and hands the LP
+ * its YES and NO tokens, which `redeem_pair` and `claim_winnings` turn back into USDC.
+ */
+export async function buildClaimLpResidualsIx(
+  connection: Connection,
+  p: { signer: PublicKey; market: PmMarketState },
+): Promise<TransactionInstruction> {
+  const { market } = p;
+  return methodsOf(connection).claimLpResiduals!()
+    .accountsPartial({
+      signer: p.signer,
+      market: market.address,
+      yesMint: pmYesMint(market.address),
+      noMint: pmNoMint(market.address),
+      lpPosition: lpPositionPda(market.address, p.signer),
+      userYes: ataOf(market.yesMint, p.signer),
+      userNo: ataOf(market.noMint, p.signer),
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
+}

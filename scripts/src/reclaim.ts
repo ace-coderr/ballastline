@@ -7,6 +7,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import {
   buildClaimIx,
+  buildClaimLpResidualsIx,
   buildRedeemPairIx,
   buildWithdrawLiquidityIx,
   buyerAtaIxs,
@@ -45,7 +46,20 @@ export async function reclaimExpired(
     const ata = (mint: PublicKey) => getAssociatedTokenAddressSync(mint, lp.publicKey, true);
     try {
       let did = false;
-      if (pos && pos.shares > 0n) {
+      if (pos && pos.shares > 0n && st.resolved && (st.reserveYes > 0 || st.reserveNo > 0)) {
+        // Resolved: withdraw_liquidity is refused, claim_lp_residuals still works.
+        await sendTx(
+          conn,
+          lp,
+          [
+            ...buyerAtaIxs(lp.publicKey, lp.publicKey, st),
+            await buildClaimLpResidualsIx(conn, { signer: lp.publicKey, market: st }),
+          ],
+          [],
+          600_000,
+        );
+        did = true;
+      } else if (pos && pos.shares > 0n && !st.resolved) {
         await sendTx(
           conn,
           lp,

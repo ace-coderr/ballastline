@@ -10,6 +10,8 @@ export const CONFIG = {
    * It never signs anything in the browser; simulation runs with signature checks off.
    */
   quoter: new PublicKey("7rCkU1PMPBqVppenFBChYyxBd7JDZciPqZyQtvhNskwY"),
+  /** Agent layer (MCP server and x402 pay-per-quote), deployed on Vercel. */
+  api: (import.meta.env.VITE_API_URL as string | undefined) || "https://ballastline-api.vercel.app",
   repo: "https://github.com/ace-coderr/ballastline",
   /** Settlement evidence published by the settle workflow. */
   evidenceBase: "https://raw.githubusercontent.com/ace-coderr/ballastline/evidence",
