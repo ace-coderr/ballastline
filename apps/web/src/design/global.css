@@ -209,7 +209,7 @@ main {
   color: var(--color-bannerText);
 }
 .nav {
-  background: rgba(20, 20, 20, 0.72);
+  background: rgba(20, 20, 20, 0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--color-border);
