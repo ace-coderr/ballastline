@@ -1,6 +1,6 @@
 # Ballastline self-audit
 
-Written 3 December 2026 by the builders, against commit `93e0465` and the live devnet deployment. This is **not** an independent audit. It lists what we checked, what we found, what we fixed, and what is still open or only accepted. Findings we found by running the system are marked with how we found them.
+Written 3 December 2026 by the builders, against commit `3b03031` and the live devnet deployment. This is **not** an independent audit. It lists what we checked, what we found, what we fixed, and what is still open or only accepted. Findings we found by running the system are marked with how we found them.
 
 Everything is devnet and mock USDC. No finding here involves real funds.
 
@@ -86,6 +86,19 @@ A ladder's pools are small, so a hedge of tens of SOL moves them. We modelled it
 - **W3.** Phantom and Solflare: wired, **not tested**. The in-app Devnet Test Wallet is clearly labelled and was used for every browser purchase and claim.
 - **W4.** That test wallet stores its key in the browser. It is for devnet only and says so; do not import a real key.
 - Verified in the browser: Exposure Profiler (live price, 364 days of real daily history, hand-off to the builder), Hedge Builder purchase, Portfolio claim (one transaction, balance 901.34 to 1,001.11), Perp Lens (real Phoenix data), Underwriter Desk (book, perp offset preview), Agent Access (live calls).
+
+### Found live: RPC 429 and the half-finished purchase (W5, W6, W7)
+
+A real purchase from the Hedge Builder failed at "Sending transaction 2 of 3" with `429 Too many requests for a specific RPC call` from the public devnet RPC. Two things were wrong. First, the browser talked to the shared public endpoint, which throttles per method. Second, a purchase is several transactions, so a failure in the middle leaves some tickets bought and some not, and pressing Buy again would buy the first ones twice.
+
+**Fixes.**
+
+- **RPC proxy.** `/api/rpc` on the Vercel API forwards JSON-RPC to the paid provider whose URL lives only in the Vercel environment. It forwards a fixed list of methods (`requestAirdrop` and the rest are refused), allows `getProgramAccounts` only for our two programs, caps batches at 25 and bodies at 120 KB, rate-limits per IP, and allows only the Pages origin. The web app uses the proxy first and the public endpoint only as a fallback. The built bundle was searched for provider names and key patterns and contains none; the only RPC URLs in it are the proxy and the public endpoint.
+- **Backoff.** Every RPC request retries on 408, 425, 429, 5xx and network errors with exponential backoff and jitter, at most six at a time. Phoenix reads share one client that runs three at a time and shares identical requests made within 30 seconds (6 tests for the RPC layer).
+- **Resume, never double-buy.** Before anything is sent the purchase is recorded (the tickets ordered and the token balances the wallet held before). If it stops, the page compares the wallet with that record: a ticket counts as bought only if the wallet received at least the minimum it ordered. **Finish my purchase** sends only the missing tickets, and shows what was bought, what is missing and the exact total paid. 6 tests cover it, including the half-landed and the already-complete cases.
+- **Proven live** on the GitHub Pages site: with a debug hook failing after the first transaction, 2 of 5 tickets were bought ($7.96 paid), resuming bought only the other 3, and the total was $14.76, equal to the quoted maximum. A straight three-transaction purchase paid $15.46 against a quoted maximum of $15.46.
+
+Still true: the saved record lives in the browser that made the purchase. If someone clears their storage mid-way, the tickets are in their wallet and visible on the Portfolio page, but the page cannot offer to finish. A resume re-sends the original minimum-output guard, so if the price has moved a lot the swap reverts instead of buying at a worse price, and the person re-prices from the builder.
 
 ## Agent API (MCP and x402)
 

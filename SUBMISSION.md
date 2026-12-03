@@ -28,7 +28,7 @@ Devnet only; mock USDC.
 
 ## What is live and verified
 
-- Hedge builder: bought real protection on devnet in a browser; Portfolio claimed the winnings in one transaction.
+- Hedge builder: bought real protection on devnet from the live GitHub Pages site, including a purchase that was cut off part-way and finished without buying anything twice; Portfolio claimed winnings in one transaction.
 - Exposure profiler with live Phoenix price, real daily history and a basis-risk note; Perp lens with real Phoenix funding, candles and historical liquidation frequency.
 - Settlement with two sources, per-source freshness, evidence hashes, and the Settlement court showing each source's age.
 - MCP server with 8 tools and x402 pay-per-quote, deployed on Vercel; real paid calls on devnet, a failed call is not charged.

@@ -240,3 +240,9 @@ Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-
 - Pool depth: a ~20 SOL hedge needs about $250 to $400 per strike for under 15% to 10% impact.
 
 **Still to do:** long-dated ladders on Sunday 6 Dec (needs decision on depth and mock USDC), Phantom/Solflare test (user), demo video, update AUDIT.md after Sunday.
+
+## Session log: RPC proxy, resume, reskin (2026-12-03)
+
+1. Found live: a purchase failed at transaction 2 of 3 on a public-RPC 429. Added the `/api/rpc` proxy (allow-list, rate limit, CORS), a resilient fetch with backoff and fallback, a shared rate-limited Phoenix client, and partial-purchase resume (`resumeStatus`, `finishPurchase`). Proven live on the Pages site with a simulated mid-way failure ($7.96 then $6.80 = $14.76, the quoted maximum) and a straight 3-transaction purchase ($15.46).
+2. Hedge Builder warnings collapsed into one What-to-know panel; the 1:1 unit conversion line is dropped.
+3. Dark reskin through the tokens: near-black page with starfield and grain, rounded cards, gradient pill buttons, coral toggles, Inter Tight, wallet pill with address and Devnet tag, real footer. New Home with a ballast-weight hero, live stats, perp and settlement cards from real data, candle chart, FAQ.

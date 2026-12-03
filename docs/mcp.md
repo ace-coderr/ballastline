@@ -53,6 +53,10 @@ Follows the x402 v2 Solana `exact` scheme, with the server as its own fee payer 
 
 **What the server enforces before it signs:** accepted terms match the offer; the fee payer is first and appears in no instruction; exactly one transfer, of the right mint, to the right account, from the payer, at least the price; only compute-budget (limit at most 400,000, price at most 50,000 micro-lamports), SPL Token `TransferChecked` and Memo; no address lookup tables; and a simulation with signature verification passes. **It then runs the work, and only if that succeeds does it submit the payment.** A failed call is not charged.
 
+## RPC proxy
+
+`POST /api/rpc` forwards JSON-RPC to the project's devnet RPC provider so the browser never holds a key. A fixed list of methods only (reads, `sendTransaction`, `simulateTransaction`); `getProgramAccounts` only for the settler and pm-AMM programs; batches of at most 25; CORS for the Pages origin. The web app uses it first and the public devnet endpoint as a fallback.
+
 ## Deployment
 
 `apps/api` is bundled by `scripts/build.mjs` (esbuild) into `apps/api/api/*.js`, which are committed so Vercel needs no install or build step. Vercel project settings: root directory `apps/api`, framework "Other". Environment: `API_FEE_PAYER_KEY` (required for paid calls; JSON array of the fee payer's secret key; holds a little devnet SOL only), `DEVNET_RPC_URL` (optional), `X402_PAY_TO`, `X402_PRICE_RAW`, `ALLOWED_ORIGINS` (optional). After changing `apps/api/src` or the engine, run `pnpm --filter @ballastline/api build` and commit the bundles.

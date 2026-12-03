@@ -18,6 +18,7 @@ A fleet that burns diesel, a jeweller holding gold, a treasury paid in SOL: each
 2. **Ladder.** Ballastline creates sets of pm-AMM markets, one per strike ("price at or above K at time T"), centred on the live price with strikes from realised volatility. A solver picks the tickets that approximate your exposure as a staircase and quotes each one by simulating the real swap on chain.
 3. **Buy.** You sign one or two transactions. The premium is the maximum loss; price impact is shown, and oversized orders are capped with a warning.
 4. **Settle.** The market resolves through our own **settler program**, which is the authority of every market: a bonded proposal from two independent price sources, a dispute window, and a 2-of-3 resolver vote for disputes and stale or disagreeing sources. Every proposal carries a hash of a published evidence file.
+   If a purchase stops part-way, the page shows exactly which tickets landed and finishes only the missing ones, so nothing is bought twice.
 5. **Claim.** Winning tickets pay 1 mock USDC each; the Portfolio page claims them and reports how well the hedge worked.
 
 Also: a **Perp Lens** (the same exposure as a Phoenix perp: liquidation price, funding, how often real history would have liquidated it), an **Underwriter Desk** (the liquidity side of the book and a Phoenix offset preview), and an **agent layer** (MCP tools; paid quotes with x402).
