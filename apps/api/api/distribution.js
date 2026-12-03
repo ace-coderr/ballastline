@@ -97863,7 +97863,7 @@ function cors(req, res, cfg) {
   res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
   res.setHeader(
     "access-control-allow-headers",
-    "content-type,payment-signature,x-payment,mcp-session-id,mcp-protocol-version,accept"
+    "content-type,payment-signature,x-payment,mcp-session-id,mcp-protocol-version,accept,solana-client"
   );
   res.setHeader(
     "access-control-expose-headers",
