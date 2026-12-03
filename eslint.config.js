@@ -4,7 +4,15 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "**/target/**", ".anchor/**", "coverage/**"],
+    ignores: [
+      "apps/api/api/**",
+      "apps/api/scripts/**",
+      "**/dist/**",
+      "**/node_modules/**",
+      "**/target/**",
+      ".anchor/**",
+      "coverage/**",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

@@ -6,3 +6,4 @@ pnpm-lock.yaml
 programs/settler/Cargo.lock
 idls
 data
+apps/api/api

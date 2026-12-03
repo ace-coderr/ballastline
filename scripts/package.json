@@ -8,7 +8,9 @@
     "@pm-amm/sdk": "0.2.0",
     "@solana/spl-token": "0.4",
     "@solana/web3.js": "1.98.4",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "22",

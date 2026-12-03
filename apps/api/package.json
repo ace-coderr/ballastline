@@ -2,8 +2,21 @@
   "name": "@ballastline/api",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
+  "description": "Agent layer: MCP server and x402 pay-per-quote endpoints, deployed as Vercel functions.",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballastline/engine": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@solana/spl-token": "0.4",
+    "@solana/web3.js": "1.98.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "@types/node": "22"
   }
 }

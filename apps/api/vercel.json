@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo skip",
+  "buildCommand": "echo skip",
+  "outputDirectory": "public",
+  "functions": {
+    "api/*.js": { "maxDuration": 60, "memory": 1024 }
+  },
+  "rewrites": [{ "source": "/mcp", "destination": "/api/mcp" }]
+}

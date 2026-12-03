@@ -25,7 +25,23 @@ export class DataError extends Error {
   }
 }
 
+/** One read, retried twice on network blips and 429/5xx so a single dropped request is not an outage. */
 export async function getJson(fetcher: Fetcher, url: string, timeoutMs = 15_000): Promise<unknown> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 400 * attempt));
+    try {
+      return await getJsonOnce(fetcher, url, timeoutMs);
+    } catch (e) {
+      lastErr = e;
+      const retryable = !(e instanceof DataError) || /HTTP (429|5\d\d)/.test(e.message) || /Could not read/.test(e.message);
+      if (!retryable) break;
+    }
+  }
+  throw lastErr;
+}
+
+async function getJsonOnce(fetcher: Fetcher, url: string, timeoutMs: number): Promise<unknown> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
