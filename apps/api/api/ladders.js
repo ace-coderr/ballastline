@@ -79225,7 +79225,7 @@ function profileExposure(input2, spotUsd) {
     throw new ExposureError("Hedge ratio must be between 0 and 5.");
   }
   const underlyingUnits = input2.quantity * unit2.toQuote * hedgeRatio;
-  const assumptions = [
+  const assumptions = unit2.toQuote === 1 ? [] : [
     `1 ${unit2.label.replace(/^litres of /, "litre of ")} converts to ${unit2.toQuote.toPrecision(8)} ${spec.quoteUnit === "SOL" ? "SOL" : `${spec.quoteUnit}s`} of the market's price unit.`
   ];
   if (input2.asset === "WTI") {
@@ -88946,26 +88946,37 @@ async function planHedge(conn2, input2) {
     suggestion
   };
 }
-async function buildPurchaseTransactions(conn2, buyer, hp) {
-  const byId = new Map(hp.group.markets.map((m) => [m.rules.pmMarket.toBase58(), m]));
+async function buildOrderTransactions(conn2, buyer, orders, blockhash) {
   const groups = [];
-  for (const t of hp.plan.tickets) {
-    const m = byId.get(t.marketId);
+  for (const o of orders) {
     groups.push([
-      ...buyerAtaIxs(buyer, buyer, m.state),
-      ...feeAtaIxs(buyer, m.state),
+      ...buyerAtaIxs(buyer, buyer, o.market),
+      ...feeAtaIxs(buyer, o.market),
       await buildBuyIx(conn2, {
         signer: buyer,
-        market: m.state,
-        side: t.side,
+        market: o.market,
+        side: o.side,
         mode: "buy",
-        amountInRaw: t.costRaw,
-        minOutputRaw: t.minOutputRaw
+        amountInRaw: o.costRaw,
+        minOutputRaw: o.minOutputRaw
       })
     ]);
   }
-  const { blockhash } = await conn2.getLatestBlockhash();
-  return packTransactions({ payer: buyer, blockhash, groups });
+  const hash2 = blockhash ?? (await conn2.getLatestBlockhash()).blockhash;
+  return packTransactions({ payer: buyer, blockhash: hash2, groups });
+}
+async function buildPurchaseTransactions(conn2, buyer, hp) {
+  const byId = new Map(hp.group.markets.map((m) => [m.rules.pmMarket.toBase58(), m]));
+  return buildOrderTransactions(
+    conn2,
+    buyer,
+    hp.plan.tickets.map((t) => ({
+      market: byId.get(t.marketId).state,
+      side: t.side,
+      costRaw: t.costRaw,
+      minOutputRaw: t.minOutputRaw
+    }))
+  );
 }
 
 // src/config.ts
@@ -97739,6 +97750,91 @@ function buildServer(ctx) {
   return server;
 }
 
+// src/rpc.ts
+var ALLOWED = /* @__PURE__ */ new Set([
+  "getLatestBlockhash",
+  "getBlockHeight",
+  "getSlot",
+  "isBlockhashValid",
+  "getAccountInfo",
+  "getMultipleAccounts",
+  "getProgramAccounts",
+  "getBalance",
+  "getTokenAccountBalance",
+  "getTokenAccountsByOwner",
+  "getTokenSupply",
+  "getSignatureStatuses",
+  "getSignaturesForAddress",
+  "getTransaction",
+  "sendTransaction",
+  "simulateTransaction",
+  "getMinimumBalanceForRentExemption",
+  "getFeeForMessage",
+  "getRecentPrioritizationFees",
+  "getVersion"
+]);
+var MAX_BATCH = 25;
+var MAX_BODY_CHARS = 12e4;
+function rejection(call) {
+  if (typeof call !== "object" || call === null || typeof call.method !== "string")
+    return "not a JSON-RPC call";
+  if (!ALLOWED.has(call.method)) return `method ${call.method} is not allowed`;
+  if (call.method === "getProgramAccounts") {
+    const program = Array.isArray(call.params) ? call.params[0] : void 0;
+    const ours = [PM_AMM_PROGRAM_ID.toBase58(), SETTLER_PROGRAM_ID.toBase58()];
+    if (typeof program !== "string" || !ours.includes(program))
+      return "getProgramAccounts is only allowed for the Ballastline and pm-AMM programs";
+  }
+  return null;
+}
+async function rpcProxy(req, res, cfg, send2) {
+  if (req.method !== "POST") {
+    send2(res, 405, { error: "use_post" });
+    return;
+  }
+  const body = req.body;
+  const raw = JSON.stringify(body ?? null);
+  if (raw.length > MAX_BODY_CHARS) {
+    send2(res, 413, { error: "body_too_large" });
+    return;
+  }
+  const calls = Array.isArray(body) ? body : [body];
+  if (calls.length === 0 || calls.length > MAX_BATCH) {
+    send2(res, 400, { error: "bad_batch", message: `Send 1 to ${MAX_BATCH} calls.` });
+    return;
+  }
+  for (const c of calls) {
+    const why = rejection(c);
+    if (why) {
+      send2(res, 403, {
+        jsonrpc: "2.0",
+        id: c?.id ?? null,
+        error: { code: -32601, message: why }
+      });
+      return;
+    }
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25e3);
+  try {
+    const up = await fetch(cfg.rpc, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: raw,
+      signal: ctrl.signal
+    });
+    const text2 = await up.text();
+    res.statusCode = up.status;
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("cache-control", "no-store");
+    res.end(text2);
+  } catch {
+    send2(res, 502, { error: "upstream_unavailable", message: "The RPC provider did not answer." });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // src/http.ts
 var hits = /* @__PURE__ */ new Map();
 function limited(ip, bucket, max) {
@@ -97821,7 +97917,11 @@ function makeHandler(route) {
     }
     const ip = ipOf(req);
     const paid = route === "quote" || route === "distribution";
-    if (limited(ip, paid ? "paid" : "free", paid ? 30 : 120)) {
+    if (limited(
+      ip,
+      route === "rpc" ? "rpc" : paid ? "paid" : "free",
+      route === "rpc" ? 900 : paid ? 30 : 120
+    )) {
       send(
         res,
         429,
@@ -97854,6 +97954,10 @@ function makeHandler(route) {
             "compare_with_perp"
           ]
         });
+        return;
+      }
+      if (route === "rpc") {
+        await rpcProxy(req, res, cfg, send);
         return;
       }
       if (route === "mcp") {

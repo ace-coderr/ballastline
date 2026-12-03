@@ -18,3 +18,4 @@ export * from "./data/pyth";
 export * from "./desk/ladders";
 export * from "./desk/positions";
 export * from "./desk/plan";
+export * from "./desk/resume";

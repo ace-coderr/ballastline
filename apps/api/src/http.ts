@@ -14,6 +14,7 @@ import {
   quoteHedgeTool,
   ToolError,
 } from "./tools";
+import { rpcProxy } from "./rpc";
 import { decodeHeader, encodeHeader, PaymentError, type PaymentPayload } from "./x402";
 
 type Req = IncomingMessage & { body?: unknown; query?: Record<string, string | string[]> };
@@ -109,7 +110,8 @@ async function readBody(req: Req): Promise<unknown> {
   }
 }
 
-export type Route = "health" | "mcp" | "ladders" | "exposure" | "quote" | "distribution" | "perp";
+export type Route =
+  "health" | "rpc" | "mcp" | "ladders" | "exposure" | "quote" | "distribution" | "perp";
 
 export function makeHandler(route: Route) {
   return async (req: Req, res: ServerResponse): Promise<void> => {
@@ -122,7 +124,13 @@ export function makeHandler(route: Route) {
     }
     const ip = ipOf(req);
     const paid = route === "quote" || route === "distribution";
-    if (limited(ip, paid ? "paid" : "free", paid ? 30 : 120)) {
+    if (
+      limited(
+        ip,
+        route === "rpc" ? "rpc" : paid ? "paid" : "free",
+        route === "rpc" ? 900 : paid ? 30 : 120,
+      )
+    ) {
       send(
         res,
         429,
@@ -156,6 +164,11 @@ export function makeHandler(route: Route) {
             "compare_with_perp",
           ],
         });
+        return;
+      }
+
+      if (route === "rpc") {
+        await rpcProxy(req, res, cfg, send);
         return;
       }
 

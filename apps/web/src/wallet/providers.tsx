@@ -2,7 +2,7 @@ import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react
 import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
 import { useMemo, type ReactNode } from "react";
-import { CONFIG } from "../lib/config";
+import { CONFIG, connectionConfig } from "../lib/config";
 import { TestWalletAdapter } from "./burner";
 
 export function WalletProviders({ children }: { children: ReactNode }) {
@@ -11,7 +11,7 @@ export function WalletProviders({ children }: { children: ReactNode }) {
     [],
   );
   return (
-    <ConnectionProvider endpoint={CONFIG.rpc} config={{ commitment: "confirmed" }}>
+    <ConnectionProvider endpoint={CONFIG.rpcEndpoints[0]!} config={connectionConfig()}>
       <WalletProvider wallets={wallets} autoConnect={false}>
         {children}
       </WalletProvider>

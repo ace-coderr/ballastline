@@ -144,9 +144,13 @@ export function profileExposure(input: ExposureInput, spotUsd: number): Exposure
     throw new ExposureError("Hedge ratio must be between 0 and 5.");
   }
   const underlyingUnits = input.quantity * unit.toQuote * hedgeRatio;
-  const assumptions = [
-    `1 ${unit.label.replace(/^litres of /, "litre of ")} converts to ${unit.toQuote.toPrecision(8)} ${spec.quoteUnit === "SOL" ? "SOL" : `${spec.quoteUnit}s`} of the market's price unit.`,
-  ];
+  // A 1:1 conversion (SOL held in SOL) is not worth a line.
+  const assumptions: string[] =
+    unit.toQuote === 1
+      ? []
+      : [
+          `1 ${unit.label.replace(/^litres of /, "litre of ")} converts to ${unit.toQuote.toPrecision(8)} ${spec.quoteUnit === "SOL" ? "SOL" : `${spec.quoteUnit}s`} of the market's price unit.`,
+        ];
   if (input.asset === "WTI") {
     assumptions.push(
       `Hedge ratio ${hedgeRatio}: ${hedgeRatio} barrel(s) of crude exposure per barrel of diesel burned. This is an assumption.`,

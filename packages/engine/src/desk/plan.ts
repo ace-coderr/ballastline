@@ -12,7 +12,14 @@ import type {
   TransactionInstruction,
   VersionedTransaction,
 } from "@solana/web3.js";
-import { buildBuyIx, buyerAtaIxs, feeAtaIxs, simulateBuyQuote, tokenBalance } from "../chain/pmamm";
+import {
+  buildBuyIx,
+  buyerAtaIxs,
+  feeAtaIxs,
+  simulateBuyQuote,
+  tokenBalance,
+  type PmMarketState,
+} from "../chain/pmamm";
 import { DEVNET_USDC_MINT } from "../chain/constants";
 import { PhoenixClient } from "../data/phoenix";
 import type { Sourced } from "../data/sourced";
@@ -184,32 +191,57 @@ export async function usdcBalanceOf(conn: Connection, owner: PublicKey): Promise
   return tokenBalance(conn, getAssociatedTokenAddressSync(DEVNET_USDC_MINT, owner, true));
 }
 
+export interface TicketOrder {
+  market: PmMarketState;
+  side: "yes" | "no";
+  costRaw: bigint;
+  minOutputRaw: bigint;
+}
+
 /**
- * The unsigned purchase: one group of instructions per ticket, packed into v0 transactions
- * with the buyer as fee payer. The caller (a wallet, or an agent's signer) signs and sends.
+ * Pack buy orders into v0 transactions with the buyer as fee payer: one group of instructions
+ * per ticket, as many per transaction as fit. Nothing here signs or sends.
  */
+export async function buildOrderTransactions(
+  conn: Connection,
+  buyer: PublicKey,
+  orders: TicketOrder[],
+  blockhash?: string,
+): Promise<VersionedTransaction[]> {
+  const groups: TransactionInstruction[][] = [];
+  for (const o of orders) {
+    groups.push([
+      ...buyerAtaIxs(buyer, buyer, o.market),
+      ...feeAtaIxs(buyer, o.market),
+      await buildBuyIx(conn, {
+        signer: buyer,
+        market: o.market,
+        side: o.side,
+        mode: "buy",
+        amountInRaw: o.costRaw,
+        minOutputRaw: o.minOutputRaw,
+      }),
+    ]);
+  }
+  const hash = blockhash ?? (await conn.getLatestBlockhash()).blockhash;
+  return packTransactions({ payer: buyer, blockhash: hash, groups });
+}
+
+/** The unsigned purchase for a plan. The caller (a wallet, or an agent signer) signs and sends. */
 export async function buildPurchaseTransactions(
   conn: Connection,
   buyer: PublicKey,
   hp: HedgePlan,
 ): Promise<VersionedTransaction[]> {
   const byId = new Map(hp.group.markets.map((m) => [m.rules.pmMarket.toBase58(), m]));
-  const groups: TransactionInstruction[][] = [];
-  for (const t of hp.plan.tickets) {
-    const m = byId.get(t.marketId)!;
-    groups.push([
-      ...buyerAtaIxs(buyer, buyer, m.state),
-      ...feeAtaIxs(buyer, m.state),
-      await buildBuyIx(conn, {
-        signer: buyer,
-        market: m.state,
-        side: t.side,
-        mode: "buy",
-        amountInRaw: t.costRaw,
-        minOutputRaw: t.minOutputRaw,
-      }),
-    ]);
-  }
-  const { blockhash } = await conn.getLatestBlockhash();
-  return packTransactions({ payer: buyer, blockhash, groups });
+  return buildOrderTransactions(
+    conn,
+    buyer,
+    hp.plan.tickets.map((t) => ({
+      market: byId.get(t.marketId)!.state,
+      side: t.side,
+      costRaw: t.costRaw,
+      minOutputRaw: t.minOutputRaw,
+    })),
+  );
 }

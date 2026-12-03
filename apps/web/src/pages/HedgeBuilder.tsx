@@ -37,7 +37,14 @@ import {
 import {
   HedgeError,
   planHedge,
+  PartialPurchaseError,
   purchaseHedge,
+  finishPurchase,
+  inspectPurchase,
+  loadIntent,
+  clearIntent,
+  type PurchaseIntent,
+  type ResumeStatus,
   type HedgePlan,
   type PurchaseResult,
   type SizeInput,
@@ -555,19 +562,30 @@ function PlanView({
             </tbody>
           </table>
         </div>
-        <div className="stack" style={{ marginTop: "var(--space-3)" }}>
-          {[...plan.warnings, ...hp.notes, ...exposure.assumptions].map((w, i) => (
-            <Notice key={i} tone="warning">
-              {w}
-            </Notice>
-          ))}
-          <Notice tone="info">
-            Step error: the staircase can be up to {fmtUsd(plan.maxStepErrorUsd)} away from a
-            perfectly smooth hedge at any price.
-          </Notice>
-        </div>
+        <WhatToKnow
+          items={[
+            ...plan.warnings.filter((w) => !w.startsWith("Your order moves these markets")),
+            ...hp.notes,
+            ...exposure.assumptions,
+            `The staircase can be up to ${fmtUsd(plan.maxStepErrorUsd)} away from a perfectly smooth hedge at any price.`,
+          ]}
+        />
       </Card>
     </div>
+  );
+}
+
+/** One tidy panel instead of a stack of warnings. */
+function WhatToKnow({ items }: { items: string[] }) {
+  return (
+    <section className="know" aria-label="What to know" style={{ marginTop: "var(--space-3)" }}>
+      <p className="eyebrow">What to know</p>
+      <ul>
+        {items.map((t, i) => (
+          <li key={i}>{t}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -580,8 +598,19 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PurchaseResult | null>(null);
+  // A purchase that stopped part-way: what was ordered and what the wallet holds now.
+  const [pending, setPending] = useState<{
+    intent: PurchaseIntent;
+    status: ResumeStatus | null;
+  } | null>(null);
   const [faucetBusy, setFaucetBusy] = useState(false);
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null);
+
+  const walletKey = wallet.publicKey?.toBase58() ?? null;
+  useEffect(() => {
+    const saved = walletKey ? loadIntent(walletKey) : null;
+    if (saved) void refreshPending(saved);
+  }, [walletKey]);
 
   const need = hp.plan.maxCostRaw;
   const lowUsdc = bal.usdcRaw !== null && bal.usdcRaw < need;
@@ -589,6 +618,75 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
   // A badly oversized order must be acknowledged: the extra cost is real and easy to miss.
   const [ack, setAck] = useState(false);
   const needsAck = hp.plan.maxImpact > IMPACT_CONFIRM;
+
+  function complete(res: PurchaseResult) {
+    if (!wallet.publicKey) return;
+    setResult(res);
+    saveReceipt({
+      id: res.signatures[0] ?? crypto.randomUUID(),
+      wallet: wallet.publicKey.toBase58(),
+      boughtAt: new Date().toISOString(),
+      asset: hp.exposure.asset,
+      direction: hp.exposure.direction,
+      quantity: hp.exposure.userQuantity,
+      unit: hp.exposure.userUnit,
+      underlyingUnits: hp.exposure.underlyingUnits,
+      spot: hp.spot.value,
+      spotSource: `${hp.spot.source}, read ${hp.spot.fetchedAt}`,
+      expiryTs: res.expiryTs,
+      premiumPaidRaw: res.premiumPaidRaw.toString(),
+      quotedMaxRaw: res.quotedMaxRaw.toString(),
+      signatures: res.signatures,
+      tickets: res.tickets.map((t) => ({
+        marketId: t.marketId,
+        strike: t.strike,
+        side: t.side,
+        tokensRaw: t.tokensRaw.toString(),
+        costRaw: t.costRaw.toString(),
+      })),
+    });
+  }
+
+  async function refreshPending(intent: PurchaseIntent) {
+    setPending({ intent, status: null });
+    try {
+      setPending({ intent, status: await inspectPurchase(getConnection(), intent) });
+    } catch {
+      setPending({ intent, status: null });
+    }
+  }
+
+  async function finish() {
+    if (!wallet.publicKey || !pending) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await finishPurchase(
+        getConnection(),
+        {
+          publicKey: wallet.publicKey,
+          signAllTransactions: wallet.signAllTransactions as never,
+          signTransaction: wallet.signTransaction as never,
+        },
+        pending.intent,
+        setStatus,
+      );
+      setPending(null);
+      complete(res);
+      notifyBalancesChanged();
+    } catch (e) {
+      const msg = errorMessage(e);
+      if (e instanceof PartialPurchaseError) await refreshPending(e.intent);
+      setError(
+        /reject|denied|cancel/i.test(msg)
+          ? "You declined the request in your wallet. Nothing more was bought."
+          : `Could not finish the purchase: ${msg}`,
+      );
+    } finally {
+      setBusy(false);
+      setStatus("");
+    }
+  }
 
   async function buy() {
     if (!wallet.publicKey) return;
@@ -606,33 +704,15 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
         hp,
         setStatus,
       );
-      setResult(res);
-      saveReceipt({
-        id: res.signatures[0] ?? crypto.randomUUID(),
-        wallet: wallet.publicKey.toBase58(),
-        boughtAt: new Date().toISOString(),
-        asset: hp.exposure.asset,
-        direction: hp.exposure.direction,
-        quantity: hp.exposure.userQuantity,
-        unit: hp.exposure.userUnit,
-        underlyingUnits: hp.exposure.underlyingUnits,
-        spot: hp.spot.value,
-        spotSource: `${hp.spot.source}, read ${hp.spot.fetchedAt}`,
-        expiryTs: res.expiryTs,
-        premiumPaidRaw: res.premiumPaidRaw.toString(),
-        quotedMaxRaw: res.quotedMaxRaw.toString(),
-        signatures: res.signatures,
-        tickets: res.tickets.map((t) => ({
-          marketId: t.marketId,
-          strike: t.strike,
-          side: t.side,
-          tokensRaw: t.tokensRaw.toString(),
-          costRaw: t.costRaw.toString(),
-        })),
-      });
+      complete(res);
       notifyBalancesChanged();
     } catch (e) {
       const msg = errorMessage(e);
+      if (e instanceof PartialPurchaseError) {
+        await refreshPending(e.intent);
+        setError(`The purchase stopped part-way: ${msg}`);
+        return;
+      }
       setError(
         /reject|denied|cancel/i.test(msg)
           ? "You declined the request in your wallet. Nothing was bought."
@@ -671,6 +751,80 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
           After expiry anyone can propose the outcome, and you can follow it in the{" "}
           <Link to="/court">settlement court</Link>. Winning tickets pay 1 mock USDC each when you
           claim.
+        </p>
+      </Card>
+    );
+  }
+
+  if (pending) {
+    const st = pending.status;
+    return (
+      <Card className="fade-in">
+        <h2>Your purchase stopped part-way</h2>
+        <Notice tone="warning">
+          Some of your tickets were bought and some were not. Nothing will be bought twice:
+          finishing sends only the missing tickets.
+        </Notice>
+        {!st ? (
+          <Spinner label="Checking what your wallet holds…" />
+        ) : (
+          <div className="stack">
+            <div className="grid cols-3">
+              <Stat label="Paid so far (exact)" value={fmtRawUsd(st.paidRaw)} />
+              <Stat label="Bought" value={`${st.held.length} of ${st.tickets.length} tickets`} />
+              <Stat label="Most the rest can cost" value={fmtRawUsd(st.remainingMaxRaw)} />
+            </div>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Strike</th>
+                    <th>Status</th>
+                    <th className="num">Tokens received</th>
+                    <th className="num">Cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {st.tickets.map((t) => (
+                    <tr key={t.ticket.marketId}>
+                      <td>{fmtUsd(t.ticket.strike)}</td>
+                      <td>
+                        <Badge tone={t.held ? "success" : "warning"}>
+                          {t.held ? "bought" : "missing"}
+                        </Badge>
+                      </td>
+                      <td className="num">{fmtRawUsd(t.receivedRaw > 0n ? t.receivedRaw : 0n)}</td>
+                      <td className="num">{fmtRawUsd(BigInt(t.ticket.costRaw))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {st.complete ? (
+              <Notice tone="success">Every ticket is already in your wallet.</Notice>
+            ) : null}
+          </div>
+        )}
+        {error && <Notice tone="danger">{error}</Notice>}
+        <div className="row">
+          <Button onClick={() => void finish()} busy={busy} disabled={!st}>
+            {busy ? status || "Working…" : st?.complete ? "Save my receipt" : "Finish my purchase"}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              clearIntent(pending.intent.wallet);
+              setPending(null);
+              setError(null);
+            }}
+          >
+            Discard this record
+          </Button>
+        </div>
+        <p className="small muted">
+          Discarding only forgets this record in your browser. Tickets already in your wallet stay
+          yours.
         </p>
       </Card>
     );

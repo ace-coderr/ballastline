@@ -1,10 +1,20 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import { DEVNET_RPC } from "@ballastline/engine";
+import { resilientFetch } from "./rpc";
 
 /** Everything the app needs to know about the deployment. Public values only. */
 export const CONFIG = {
   cluster: "devnet" as const,
-  rpc: (import.meta.env.VITE_DEVNET_RPC as string | undefined) || DEVNET_RPC,
+  /** Public devnet endpoint: the fallback. Reads and sends go through the proxy first. */
+  publicRpc: DEVNET_RPC,
+  /** Order of endpoints tried for every request. No provider keys are in the browser. */
+  rpcEndpoints: [
+    ...((import.meta.env.VITE_DEVNET_RPC as string | undefined)
+      ? [import.meta.env.VITE_DEVNET_RPC as string]
+      : []),
+    `${(import.meta.env.VITE_API_URL as string | undefined) || "https://ballastline-api.vercel.app"}/api/rpc`,
+    DEVNET_RPC,
+  ],
   /**
    * Public wallet used ONLY to simulate quotes when the visitor has no mock USDC yet.
    * It never signs anything in the browser; simulation runs with signature checks off.
@@ -22,10 +32,15 @@ export const CONFIG = {
 } as const;
 
 let shared: Connection | undefined;
+/** Connection options shared by the wallet provider and the app: resilient fetch, no websockets needed. */
+const sharedConfig = {
+  commitment: "confirmed" as const,
+  disableRetryOnRateLimit: true,
+  // One fetcher for the whole app, so its concurrency limit and backoff apply to every request.
+  fetch: resilientFetch({ endpoints: [...CONFIG.rpcEndpoints] }),
+};
+export const connectionConfig = () => sharedConfig;
 export function getConnection(): Connection {
-  shared ??= new Connection(CONFIG.rpc, {
-    commitment: "confirmed",
-    disableRetryOnRateLimit: false,
-  });
+  shared ??= new Connection(CONFIG.rpcEndpoints[0]!, connectionConfig());
   return shared;
 }
