@@ -71,8 +71,31 @@ export interface PayoffRow {
   netUsd: number;
 }
 
+/** Impact above this earns a warning. */
+export const IMPACT_WARN = 0.1;
+/** Default ceiling when sizing an order: tickets may cost at most this much over the market's price. */
+export const IMPACT_LIMIT = 0.15;
+/** Above this, the user must tick a box to proceed. */
+export const IMPACT_CONFIRM = 0.3;
+
+/**
+ * How much more a ticket costs than the pool's own quoted price for it, fee excluded:
+ * 0 = bought at the quoted chance, 0.5 = paying 50% over it. Comes from the size of the
+ * order relative to the pool, not from the 2% fee.
+ */
+export function ticketPriceImpact(
+  t: Pick<Ticket, "costRaw" | "payoffRaw" | "impliedChance">,
+): number {
+  const fair = (Number(t.payoffRaw) * t.impliedChance) / FEE_NET;
+  return fair > 0 ? Math.max(0, Number(t.costRaw) / fair - 1) : 0;
+}
+
 export interface LadderPlan {
   tickets: Ticket[];
+  /** Largest price impact across tickets (see ticketPriceImpact). */
+  maxImpact: number;
+  /** Cost-weighted average price impact. */
+  avgImpact: number;
   /** Total premium including fees: the most the user can lose on the hedge. */
   maxCostRaw: bigint;
   /** Payout if every ticket wins. */
@@ -234,6 +257,40 @@ export function solveLadder(req: LadderRequest): LadderPlan {
   return describePlan(req, chosen, tickets, fraction);
 }
 
+/**
+ * The largest share of the requested exposure whose tickets all stay within `limit` price
+ * impact (see ticketPriceImpact). Returns the full size when it already qualifies, or null when
+ * even a tiny order would exceed the limit (the pools are too thin to be useful).
+ */
+export function sizeForImpactLimit(
+  req: LadderRequest,
+  limit = IMPACT_LIMIT,
+): { fraction: number; plan: LadderPlan } | null {
+  const at = (f: number): LadderPlan | null => {
+    try {
+      return solveLadder({ ...req, mode: { kind: "coverage", fraction: f } });
+    } catch {
+      return null;
+    }
+  };
+  const full = at(1);
+  if (full && full.maxImpact <= limit) return { fraction: 1, plan: full };
+  let best: { fraction: number; plan: LadderPlan } | null = null;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    const p = at(mid);
+    if (p && p.maxImpact <= limit) {
+      lo = mid;
+      best = { fraction: mid, plan: p };
+    } else {
+      hi = mid;
+    }
+  }
+  return best && best.fraction >= 0.02 ? best : null;
+}
+
 /** Build the user-facing description of an already-sized set of tickets. */
 export function describePlan(
   req: LadderRequest,
@@ -309,17 +366,21 @@ export function describePlan(
       : `The first ${Math.abs(req.spot - attachment).toLocaleString("en-US", { maximumFractionDigits: 2 })} of a price fall is not covered (your deductible).`,
   );
 
-  const thin = tickets.filter(
-    (t) => Number(t.costRaw) / Number(t.payoffRaw) > (t.impliedChance / FEE_NET) * 1.25 + 0.01,
-  );
-  if (thin.length > 0) {
+  const impacts = tickets.map(ticketPriceImpact);
+  const maxImpact = Math.max(0, ...impacts);
+  const costSum = tickets.reduce((a, t) => a + Number(t.costRaw), 0);
+  const avgImpact =
+    costSum > 0 ? tickets.reduce((a, t, i) => a + impacts[i]! * Number(t.costRaw), 0) / costSum : 0;
+  if (maxImpact > IMPACT_WARN) {
     warnings.push(
-      `${thin.length} of ${tickets.length} tickets cost noticeably more than the market's quoted chance because those markets are thin. Consider a smaller size.`,
+      `Your order moves these markets: the worst ticket costs ${(maxImpact * 100).toFixed(0)}% more than the market's own price for it (the average is ${(avgImpact * 100).toFixed(0)}%). That extra cost is real money, and it is the effect of a size that is large for the pool.`,
     );
   }
 
   return {
     tickets,
+    maxImpact,
+    avgImpact,
     maxCostRaw,
     maxPayoutRaw,
     attachment,

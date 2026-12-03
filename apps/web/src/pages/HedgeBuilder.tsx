@@ -1,7 +1,15 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { ASSETS, type Asset, type Direction } from "@ballastline/engine";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  ASSETS,
+  IMPACT_CONFIRM,
+  IMPACT_LIMIT,
+  IMPACT_WARN,
+  ticketPriceImpact,
+  type Asset,
+  type Direction,
+} from "@ballastline/engine";
 import {
   Badge,
   Button,
@@ -68,38 +76,66 @@ const ASSET_OPTIONS: { value: Asset; label: string; defaultDirection: Direction;
   ];
 
 export function HedgeBuilder() {
-  const [asset, setAsset] = useState<Asset>("GOLD");
+  // The Exposure Profiler links here with the exposure already filled in.
+  const [params] = useSearchParams();
+  const fromProfile = params.get("asset") !== null;
+  const startAsset = (ASSET_OPTIONS.find((a) => a.value === params.get("asset"))?.value ??
+    "SOL") as Asset;
+  const [asset, setAssetState] = useState<Asset>(startAsset);
   const spec = ASSETS[asset];
-  const [unit, setUnit] = useState(spec.defaultUnit);
-  const [quantity, setQuantity] = useState("100");
-  const [direction, setDirection] = useState<Direction>("value-falls");
+  const [unit, setUnit] = useState(
+    params.get("unit") && ASSETS[startAsset].units[params.get("unit")!]
+      ? params.get("unit")!
+      : ASSETS[startAsset].defaultUnit,
+  );
+  const [quantity, setQuantity] = useState(params.get("qty") ?? "20");
+  const [direction, setDirection] = useState<Direction>(
+    (params.get("dir") as Direction | null) ??
+      ASSET_OPTIONS.find((a) => a.value === startAsset)!.defaultDirection,
+  );
   const [sizeKind, setSizeKind] = useState<"coverage" | "budget">("coverage");
   const [coveragePct, setCoveragePct] = useState(100);
   const [budget, setBudget] = useState("5");
   const [groupKey, setGroupKey] = useState<string>("");
+  const userPicked = useRef(fromProfile);
 
   const now = useNow(1000);
-  const ladders = useAsync(
-    () => loadLadders(getConnection(), { filter: (r) => r.underlying === asset, recentSecs: 0 }),
-    [asset],
-  );
+  // One read of every live ladder; assets without one are labelled in the picker.
+  const ladders = useAsync(() => loadLadders(getConnection(), { recentSecs: 0 }), []);
   usePolling(ladders.reload, 30_000);
 
-  const groups = useMemo<LadderGroup[]>(
+  const liveGroups = useMemo<LadderGroup[]>(
     () =>
       (ladders.data ?? [])
         .filter((g) => g.expiryTs > now + 90 && g.markets.filter((m) => m.funded).length >= 2)
         .sort((a, b) => a.expiryTs - b.expiryTs),
     [ladders.data, now],
   );
+  const liveAssets = useMemo(() => new Set(liveGroups.map((g) => g.underlying)), [liveGroups]);
+  const groups = useMemo(
+    () => liveGroups.filter((g) => g.underlying === asset),
+    [liveGroups, asset],
+  );
   const group = groups.find((g) => g.key === groupKey) ?? groups[0];
 
-  useEffect(() => {
-    const o = ASSET_OPTIONS.find((a) => a.value === asset)!;
+  const setAsset = (a: Asset) => {
+    userPicked.current = true;
+    setAssetState(a);
+    const o = ASSET_OPTIONS.find((x) => x.value === a)!;
     setDirection(o.defaultDirection);
-    setUnit(ASSETS[asset].defaultUnit);
+    setUnit(ASSETS[a].defaultUnit);
     setGroupKey("");
-  }, [asset]);
+  };
+  // Until the visitor chooses, start on an asset that has a live ladder.
+  useEffect(() => {
+    if (userPicked.current || !ladders.data || liveAssets.has(asset)) return;
+    const first = ASSET_OPTIONS.find((a) => liveAssets.has(a.value));
+    if (first) {
+      setAssetState(first.value);
+      setDirection(first.defaultDirection);
+      setUnit(ASSETS[first.value].defaultUnit);
+    }
+  }, [ladders.data, liveAssets, asset]);
 
   // Price the hedge whenever the inputs settle.
   const qty = Number(quantity);
@@ -179,6 +215,7 @@ export function HedgeBuilder() {
                 {ASSET_OPTIONS.map((a) => (
                   <option key={a.value} value={a.value}>
                     {a.label}
+                    {ladders.data && !liveAssets.has(a.value) ? " (no live ladder right now)" : ""}
                   </option>
                 ))}
               </select>
@@ -240,8 +277,31 @@ export function HedgeBuilder() {
               />
             ) : groups.length === 0 ? (
               <Notice tone="warning" title="No live ladder for this asset right now.">
-                Ladders are created on a schedule and by hand, and each one ends at a set time.
-                Check back soon, or look at the <Link to="/markets">ladder markets</Link>.
+                Each ladder runs until a set end time and new ones are added on a schedule.{" "}
+                {liveAssets.size > 0 ? (
+                  <>
+                    Live now:{" "}
+                    {ASSET_OPTIONS.filter((a) => liveAssets.has(a.value)).map((a, i) => (
+                      <span key={a.value}>
+                        {i > 0 && ", "}
+                        <a
+                          href="#/hedge"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setAsset(a.value);
+                          }}
+                        >
+                          {a.value === "WTI" ? "Fuel / oil" : a.label}
+                        </a>
+                      </span>
+                    ))}
+                    .{" "}
+                  </>
+                ) : (
+                  <>No ladder is live for any asset at the moment. </>
+                )}
+                You can still see past and upcoming markets in the{" "}
+                <Link to="/markets">ladder markets</Link>.
               </Notice>
             ) : (
               <>
@@ -317,7 +377,16 @@ export function HedgeBuilder() {
       {pricing.status === "error" && (
         <ErrorState message={pricing.error ?? "Could not price this hedge."} />
       )}
-      {hp && <PlanView hp={hp} stale={pricing.status === "loading"} />}
+      {hp && (
+        <PlanView
+          hp={hp}
+          stale={pricing.status === "loading"}
+          onUseSize={(fraction) => {
+            setSizeKind("coverage");
+            setCoveragePct(Math.max(5, Math.floor(fraction * 100)));
+          }}
+        />
+      )}
       {!hp && pricing.status === "loading" && (
         <Spinner label="Pricing your hedge from live markets…" />
       )}
@@ -326,9 +395,23 @@ export function HedgeBuilder() {
   );
 }
 
-function PlanView({ hp, stale }: { hp: HedgePlan; stale: boolean }) {
+function PlanView({
+  hp,
+  stale,
+  onUseSize,
+}: {
+  hp: HedgePlan;
+  stale: boolean;
+  onUseSize: (fraction: number) => void;
+}) {
   const { plan, exposure, spot } = hp;
   const label = hp.protect === "rise" ? "rise" : "fall";
+  const impactTone =
+    plan.maxImpact > IMPACT_CONFIRM
+      ? "danger"
+      : plan.maxImpact > IMPACT_WARN
+        ? "warning"
+        : "success";
   return (
     <div
       className="stack"
@@ -365,6 +448,43 @@ function PlanView({ hp, stale }: { hp: HedgePlan; stale: boolean }) {
             source={`Protected from ${fmtUsd(plan.attachment)} to ${fmtUsd(plan.coveredTo)}`}
           />
         </div>
+        <div className="stack" style={{ marginTop: "var(--space-3)" }}>
+          <div className="row">
+            <Badge tone={impactTone}>
+              Price impact: worst ticket {fmtPct(plan.maxImpact)} over market price
+            </Badge>
+            <span className="small muted">
+              How much more than the pool's own price you pay because of the size of your order (the
+              2% fee is separate).
+            </span>
+          </div>
+          {hp.suggestion && plan.maxImpact > IMPACT_LIMIT && (
+            <Notice
+              tone={plan.maxImpact > IMPACT_CONFIRM ? "danger" : "warning"}
+              title="This order is large for these pools."
+            >
+              {hp.suggestion.fraction > 0 ? (
+                <>
+                  The largest share of your exposure that costs less than {fmtPct(IMPACT_LIMIT)}{" "}
+                  over the market price is <strong>about {fmtPct(hp.suggestion.fraction)}</strong>{" "}
+                  (maximum cost about {fmtRawUsd(hp.suggestion.maxCostRaw)}).{" "}
+                  <Button
+                    small
+                    variant="secondary"
+                    onClick={() => onUseSize(hp.suggestion!.fraction)}
+                  >
+                    Use that size
+                  </Button>
+                </>
+              ) : (
+                <>
+                  These pools are too shallow to price even a small order sensibly right now. Try a
+                  much smaller amount, or come back when deeper ladders are live.
+                </>
+              )}
+            </Notice>
+          )}
+        </div>
         <p className="small muted" style={{ marginTop: "var(--space-3)" }}>
           Your exposure: {fmtNum(exposure.userQuantity)}{" "}
           {ASSETS[exposure.asset].units[exposure.userUnit]?.label} ≈{" "}
@@ -380,6 +500,7 @@ function PlanView({ hp, stale }: { hp: HedgePlan; stale: boolean }) {
                 <th>Pays if price ends {hp.protect === "rise" ? "at or above" : "below"}</th>
                 <th className="num">Market says</th>
                 <th className="num">You spend</th>
+                <th className="num">Price impact</th>
                 <th className="num">You get if it pays</th>
               </tr>
             </thead>
@@ -389,6 +510,7 @@ function PlanView({ hp, stale }: { hp: HedgePlan; stale: boolean }) {
                   <td>{fmtUsd(t.strike)}</td>
                   <td className="num">{fmtPct(t.impliedChance)} chance</td>
                   <td className="num">{fmtRawUsd(t.costRaw)}</td>
+                  <td className="num">+{fmtPct(ticketPriceImpact(t))}</td>
                   <td className="num">{fmtRawUsd(t.payoffRaw)}</td>
                 </tr>
               ))}
@@ -460,6 +582,9 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
   const need = hp.plan.maxCostRaw;
   const lowUsdc = bal.usdcRaw !== null && bal.usdcRaw < need;
   const lowSol = bal.sol !== null && bal.sol < 0.04;
+  // A badly oversized order must be acknowledged: the extra cost is real and easy to miss.
+  const [ack, setAck] = useState(false);
+  const needsAck = hp.plan.maxImpact > IMPACT_CONFIRM;
 
   async function buy() {
     if (!wallet.publicKey) return;
@@ -599,9 +724,23 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
             Make sure your wallet is set to <strong>Devnet</strong>. You will be asked to approve{" "}
             {hp.plan.tickets.length > 2 ? "a few transactions" : "one or two transactions"} at once.
           </Notice>
+          {needsAck && (
+            <label className="row small" style={{ alignItems: "flex-start" }}>
+              <input
+                type="checkbox"
+                checked={ack}
+                onChange={(e) => setAck(e.target.checked)}
+                style={{ marginTop: 4 }}
+              />
+              <span>
+                I understand this order is large for the pools: the worst ticket costs{" "}
+                {fmtPct(hp.plan.maxImpact)} more than the market's own price, on top of the 2% fee.
+              </span>
+            </label>
+          )}
           {error && <Notice tone="danger">{error}</Notice>}
           <div className="row">
-            <Button busy={busy} disabled={lowUsdc || lowSol} onClick={buy}>
+            <Button busy={busy} disabled={lowUsdc || lowSol || (needsAck && !ack)} onClick={buy}>
               Buy protection for up to {fmtRawUsd(need)}
             </Button>
             {busy && <span className="muted small">{status}</span>}

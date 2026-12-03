@@ -5,6 +5,7 @@ import {
   costForTokens,
   rungWidths,
   selectRungs,
+  sizeForImpactLimit,
   solveLadder,
   type LadderRequest,
   type Rung,
@@ -138,6 +139,53 @@ describe("solveLadder (protect against a rise)", () => {
     expect(plan.breakEven).not.toBeNull();
     expect(plan.warnings.join(" ")).toMatch(/steps/);
     expect(plan.warnings.join(" ")).toMatch(/deductible/);
+  });
+});
+
+describe("price impact and order sizing", () => {
+  const thinRungs = (): Rung[] =>
+    goldRungs().map((r) => ({ ...r, reserves: reservesForPrice(r.yesPrice, 60e6) }));
+
+  it("a deep pool has small impact; a thin pool has large impact", () => {
+    const deep = solveLadder(base());
+    const thin = solveLadder(base({ rungs: thinRungs() }));
+    expect(deep.maxImpact).toBeLessThan(thin.maxImpact);
+    expect(thin.maxImpact).toBeGreaterThan(0.3);
+  });
+
+  it("impact excludes the 2% fee: a tiny order in a deep pool is near zero", () => {
+    const tiny = solveLadder(base({ units: 0.01 }));
+    expect(tiny.maxImpact).toBeLessThan(0.02);
+  });
+
+  it("warns in plain words when impact is high", () => {
+    const thin = solveLadder(base({ rungs: thinRungs() }));
+    expect(thin.warnings.join(" ")).toMatch(/moves these markets/);
+  });
+
+  it("finds a smaller size that stays under the limit", () => {
+    const r = sizeForImpactLimit(base({ rungs: thinRungs() }), 0.15);
+    expect(r).not.toBeNull();
+    expect(r!.fraction).toBeLessThan(1);
+    expect(r!.plan.maxImpact).toBeLessThanOrEqual(0.15 + 1e-9);
+    // and it is close to the largest such size: 10% more would break the limit
+    const bigger = solveLadder(
+      base({
+        rungs: thinRungs(),
+        mode: { kind: "coverage", fraction: Math.min(1, r!.fraction * 1.1) },
+      }),
+    );
+    expect(bigger.maxImpact).toBeGreaterThan(0.15);
+  });
+
+  it("keeps full size when it already qualifies", () => {
+    const r = sizeForImpactLimit(base({ units: 0.01 }), 0.15);
+    expect(r?.fraction).toBe(1);
+  });
+
+  it("gives up honestly when the pools cannot take any useful order", () => {
+    const dry = goldRungs().map((r) => ({ ...r, reserves: reservesForPrice(r.yesPrice, 1_000) }));
+    expect(sizeForImpactLimit(base({ rungs: dry }), 0.15)).toBeNull();
   });
 });
 

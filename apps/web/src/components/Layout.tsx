@@ -5,6 +5,7 @@ import { WalletButton } from "./WalletButton";
 
 const LINKS: { to: string; label: string }[] = [
   { to: "/hedge", label: "Hedge builder" },
+  { to: "/perp", label: "Perp lens" },
   { to: "/markets", label: "Ladder markets" },
   { to: "/court", label: "Settlement court" },
   { to: "/portfolio", label: "Portfolio" },

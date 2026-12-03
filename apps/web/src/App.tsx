@@ -4,6 +4,7 @@ import { Layout } from "./components/Layout";
 import { Home } from "./pages/Home";
 import { HedgeBuilder } from "./pages/HedgeBuilder";
 import { LadderMarkets } from "./pages/LadderMarkets";
+import { PerpLens } from "./pages/PerpLens";
 import { Portfolio } from "./pages/Portfolio";
 import { SettlementCourt } from "./pages/SettlementCourt";
 import { WalletProviders } from "./wallet/providers";
@@ -28,6 +29,7 @@ export function App() {
             <Route path="/hedge" element={<HedgeBuilder />} />
             <Route path="/markets" element={<LadderMarkets />} />
             <Route path="/court" element={<SettlementCourt />} />
+            <Route path="/perp" element={<PerpLens />} />
             <Route path="/portfolio" element={<Portfolio />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -17,6 +17,8 @@ import {
   buyerAtaIxs,
   DEVNET_USDC_MINT,
   describePlan,
+  IMPACT_LIMIT,
+  sizeForImpactLimit,
   feeAtaIxs,
   PhoenixClient,
   packTransactions,
@@ -61,6 +63,11 @@ export interface HedgePlan {
   pricedAt: string;
   group: LadderGroup;
   protect: "rise" | "fall";
+  /**
+   * Set when the order is large for the pools: the largest share of the full exposure that
+   * stays under the impact limit. fraction 0 means even a small order is too big for these pools.
+   */
+  suggestion: { fraction: number; maxCostRaw: bigint } | null;
 }
 
 export class HedgeError extends Error {}
@@ -154,6 +161,14 @@ export async function planHedge(conn: Connection, input: HedgeInput): Promise<He
     req.maxRungs,
   );
   const final = describePlan(req, chosen, refined, plan.coverage);
+  // If the order is large for the pools, find the largest size that stays under the impact limit.
+  let suggestion: HedgePlan["suggestion"] = null;
+  if (final.maxImpact > IMPACT_LIMIT) {
+    const fit = sizeForImpactLimit(req, IMPACT_LIMIT);
+    suggestion = fit
+      ? { fraction: fit.fraction, maxCostRaw: fit.plan.maxCostRaw }
+      : { fraction: 0, maxCostRaw: 0n };
+  }
   return {
     exposure,
     spot,
@@ -163,6 +178,7 @@ export async function planHedge(conn: Connection, input: HedgeInput): Promise<He
     pricedAt: new Date().toISOString(),
     group: input.group,
     protect,
+    suggestion,
   };
 }
 
