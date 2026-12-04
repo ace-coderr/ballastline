@@ -64,7 +64,7 @@ export function Portfolio() {
   if (!wallet.connected || !wallet.publicKey) {
     return (
       <div className="stack">
-        <h1>Portfolio</h1>
+        <PageHeader eyebrow="Your tickets" title="Portfolio" />
         <EmptyState title="Connect a wallet to see your protection">
           Your tickets, what they are worth now, anything you can claim, and how each hedge worked
           out. Use the Connect wallet button at the top right.
