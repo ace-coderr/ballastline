@@ -215,8 +215,8 @@ export function solveLadder(req: LadderRequest): LadderPlan {
   if (chosen.length === 0) {
     throw new LadderError(
       req.protect === "rise"
-        ? "No live ladder rungs at or above today's price."
-        : "No live ladder rungs at or below today's price.",
+        ? "No live ladder rungs at or above today's price: this ladder has no strikes on the side a price rise needs. Try another expiry or the other direction."
+        : "No live ladder rungs at or below today's price: this ladder has no strikes on the side a price fall needs. Try another expiry or the other direction.",
     );
   }
 

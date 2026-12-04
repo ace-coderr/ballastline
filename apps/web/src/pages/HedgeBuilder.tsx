@@ -161,6 +161,8 @@ export function HedgeBuilder() {
     status: "idle" | "loading" | "ready" | "error";
     plan?: HedgePlan;
     error?: string;
+    /** True when the hedge cannot be built from this ladder (not a failure of the app). */
+    unbuildable?: boolean;
   }>({ status: "idle" });
   const seq = useRef(0);
   const groupFingerprint = group ? `${group.key}:${group.loadedAt}` : "";
@@ -187,6 +189,7 @@ export function HedgeBuilder() {
           setPricing({
             status: "error",
             error: e instanceof HedgeError ? e.message : errorMessage(e),
+            unbuildable: e instanceof HedgeError,
           });
         });
     }, 600);
@@ -389,9 +392,14 @@ export function HedgeBuilder() {
         </Card>
       </div>
 
-      {pricing.status === "error" && (
-        <ErrorState message={pricing.error ?? "Could not price this hedge."} />
-      )}
+      {pricing.status === "error" &&
+        (pricing.unbuildable ? (
+          <Notice tone="warning" title="This hedge cannot be built from this ladder.">
+            {pricing.error}
+          </Notice>
+        ) : (
+          <ErrorState message={pricing.error ?? "Could not price this hedge."} />
+        ))}
       {hp && (
         <PlanView
           hp={hp}

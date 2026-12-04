@@ -29,7 +29,14 @@ export function useBalances(): Balances {
 
   useEffect(() => {
     window.addEventListener(BALANCES_CHANGED, refresh);
-    return () => window.removeEventListener(BALANCES_CHANGED, refresh);
+    // Balances change outside the page too (a faucet, another tab), so re-read them every 12 seconds.
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, 12_000);
+    return () => {
+      window.removeEventListener(BALANCES_CHANGED, refresh);
+      clearInterval(timer);
+    };
   }, [refresh]);
 
   useEffect(() => {
@@ -78,6 +85,9 @@ export async function requestMockUsdc(wallet: string): Promise<FaucetOutcome> {
     };
     if (res.ok && body.ok) {
       notifyBalancesChanged();
+      // The mint lands a few seconds after the faucet answers.
+      setTimeout(notifyBalancesChanged, 4_000);
+      setTimeout(notifyBalancesChanged, 10_000);
       return { ok: true, message: `Added ${body.amount ?? 1000} mock USDC.` };
     }
     return {
