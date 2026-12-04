@@ -1,4 +1,4 @@
-//! Shared LiteSVM harness: the REAL pm-AMM and Metaplex binaries plus the built settler.
+//! Shared LiteSVM test setup: the REAL pm-AMM and Metaplex binaries plus the built settler.
 //!
 //! Signature verification is disabled so tests can act as the hard-coded
 //! `MARKET_CREATOR` without its secret key. Signer *requirements* are still

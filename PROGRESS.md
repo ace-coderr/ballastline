@@ -35,7 +35,7 @@ Last updated: 2026-12-02
 Decision: build and test the Anchor program inside WSL2 (no install needed). Everything else on Windows.
 Notes:
 
-- WSL prints a harmless "Failed to start the systemd user session" warning on every call.
+- WSL prints a harmless systemd warning on every call.
 - Solana config in WSL points at mainnet-beta. Always pass `--url devnet` explicitly.
 - Existing unrelated keypairs live in WSL `~/.config/solana`. Ballastline will generate its own dedicated keypairs and will not touch them.
 - The SDK expects Anchor 1.0 client libs (see b). The installed CLI is 0.31.1. Check `declare_program!` compatibility with the pm-AMM IDL (spec 0.1.0) before relying on it.
