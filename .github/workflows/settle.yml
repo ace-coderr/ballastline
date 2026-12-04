@@ -28,9 +28,10 @@ permissions:
   contents: write
   actions: write # so a watcher can start its successor
 
-# One settler at a time: a watcher waits for the previous run instead of racing it.
+# Watchers queue behind each other. The cron backstop has its own group: GitHub keeps only one
+# pending run per group, and a cron tick must not cancel a chained watcher waiting its turn.
 concurrency:
-  group: settle
+  group: settle-${{ github.event_name == 'schedule' && 'cron' || 'watch' }}
   cancel-in-progress: false
 
 jobs:
