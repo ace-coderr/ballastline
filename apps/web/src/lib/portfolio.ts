@@ -1,6 +1,6 @@
 /**
  * Portfolio: what a wallet holds, what it is worth, what can be claimed, and how well each
- * hedge worked. Positions come from chain; the effectiveness report also needs what the user
+ * hedge worked. Positions come from chain; the effectiveness report also needs what the person
  * said they were exposed to, which only this browser knows, so purchases save a receipt locally.
  */
 import type { Connection, VersionedTransaction } from "@solana/web3.js";

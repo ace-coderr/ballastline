@@ -132,7 +132,7 @@ export function AgentAccess() {
         <p className="muted small">MCP server (streamable HTTP, no sign-in):</p>
         <pre className="code">{mcp}</pre>
         <p className="muted small">
-          For clients that only speak stdio, such as Claude Desktop, bridge it with mcp-remote:
+          For any MCP-compatible client that only speaks stdio, bridge it with mcp-remote:
         </p>
         <pre className="code">{config}</pre>
         <div className="row">

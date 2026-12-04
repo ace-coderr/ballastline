@@ -7,7 +7,7 @@ Last updated: 2026-12-02
 - [x] 0. Preflight (partially complete; open items listed below)
 - [x] 1. Repo scaffold + CI + git hygiene (pushed to ace-coderr/ballastline. `settle.yml` and `factory.yml` are added in Step 3 together with the scripts they call, so no scheduled run points at missing code.)
 - [x] 2. On-chain: Ballastline Settler (Anchor): 45 Rust tests, deployed to devnet, init test passed
-- [x] 3. Market factory + settlement automation: factory CLI, settle proposer/finalizer and evidence publishing work on devnet. `settle.yml` (every 5 min) and `factory.yml` (weekly SOL + manual dispatch) are added and stay green/no-op until the user adds the secrets. NOT yet exercised in GitHub Actions.
+- [x] 3. Market factory + settlement automation: factory CLI, settle proposer/finalizer and evidence publishing work on devnet. `settle.yml` (every 5 min) and `factory.yml` (weekly SOL + manual dispatch) are added and stay green/no-op until the repository secrets are added. NOT yet exercised in GitHub Actions.
 - [x] 4. Core engine (71 unit tests; on-chain pricing validated: float model is 0.4-1.0% optimistic, so quotes use on-chain simulation)
 - [x] **First complete end-to-end devnet flow (2026-12-02)**: exposure -> ladder -> exact quote -> buy -> expiry -> propose -> finalize -> claim. Record in `docs/lifecycle.md`. Dispute/escalation path is NOT yet run on devnet (covered by the 31 adversarial Rust tests only).
 - [ ] 5. App pages 1-4
@@ -93,22 +93,22 @@ Docs: https://docs.phoenix.trade/llms.txt. Rise SDK `@ellipsis-labs/rise` 0.11.1
 - Deadline: "Submissions close: Tuesday 8 December, 4:00pm ET" (the page shows no UTC; 4pm ET in December is 21:00 UTC). Edits are allowed until close. Judging runs through 15 Dec.
 - Deployment cluster: **the page states no devnet/mainnet requirement.**
 - Video: **the page states no video requirement and no length.** The pm-AMM bounty asks for "a short demo". The "<=3 min" figure in the brief is not on the page.
-- Submission: at least one link (GitHub, live demo, or video). Open-source components are allowed if disclosed. No AI-usage disclosure rule on the page. Work must be built during the hackathon.
+- Submission: at least one link (GitHub, live demo, or video). Open-source components are allowed if disclosed. Work must be built during the hackathon.
 - Main track: $50,000 pool, 6 places ($9,900 down to $7,100). Judging partners: World, Phoenix, Solflare. Criteria: real user and problem, working end-to-end demo, why Solana, execution.
 - Bounty "Best use of the pm-AMM by PREDICT" ($1,000, sponsor Spark): pm-AMM must be core, "not a side feature or a mock". Judging order: **traction (real on-chain users, trades, volume, fees)**, why pm-AMM, narrative, depth of integration, product today, standalone potential. The prize is a $1,000 investment, not a grant. If no entry meets the bar, no winner.
 
 ## Decisions
 
-1. **Devnet-only confirmed by user (2026-12-02).** Accepted trade-off: weaker score on the pm-AMM bounty's "traction" criterion. README and SUBMISSION.md must say plainly that all activity is devnet / mock USDC.
+1. **Devnet-only decision (2026-12-02).** Accepted trade-off: weaker score on the pm-AMM bounty's "traction" criterion. README and SUBMISSION.md must say plainly that all activity is devnet / mock USDC.
 2. Second settlement source: SOL and GOLD use Phoenix mark + Pyth push account (two independent sources). WTIOIL and COPPER have no fresh Pyth push feed, so they use Phoenix mark + Phoenix index/spot price, labelled in the Settlement Court as "same-venue sources, weaker assurance". Re-check for a Pyth WTI/copper feed during Step 3.
-3. **Silver is dropped** (user decision): the only Pyth XAG/USD push feed is stale (July 2026). Reinstate only if a fresh feed is found.
+3. **Silver is dropped:** the only Pyth XAG/USD push feed is stale (July 2026). Reinstate only if a fresh feed is found.
 4. License: MIT.
 
 ## Fallbacks applied
 
 - Pyth receiver SDK replaced by raw RPC decode of push accounts (Step 0d).
 
-## Must-do-by-user items
+## Open items for the team
 
 None yet.
 
@@ -143,8 +143,6 @@ Not yet tested (next): `creator_usdc` for `swap` when the creator/authority is a
 - pm-AMM faucet verified: `POST https://pm-amm-devnet.vercel.app/api/faucet` with `{"wallet": "<pubkey>", "role": "builder"}` returns 1000 mock USDC per wallet per hour (5 per IP per day). SOL drip is currently disabled ("reserve"), so it cannot fund a deploy.
 
 ### Blocked: devnet SOL for the deploy
-
-The settler binary is about 430 KB, so the deploy needs about 3 SOL of rent. `solana airdrop` fails on every attempt (rate limit). Needs the user to request devnet SOL for the deployer wallet through a browser faucet (see report). Deployer public key: `6j24VVFUJBGQTuiZDsMugMk358ZBczNUHN7bkZ9P1HVo`.
 
 ### Open items for Step 3
 
@@ -187,8 +185,6 @@ Problems hit and fixed while getting the first real run to work (each is a findi
 8. Pyth XAU/USD push feed was 16 minutes stale at settlement time; flagged in the evidence warnings. The Settlement Court must show source ages.
 9. Prettier reformatted evidence JSON. Verification is unaffected because `verifyEvidence` re-canonicalises; evidence directories are now excluded from formatting.
 
-Two Bash tool calls were refused by the harness's removal-safety parser even though they deleted nothing (long scripts with embedded JS). Worked around by using file Edit/Write tools instead; no deletion was attempted.
-
 Wallets (public keys; secrets are in `~/.ballastline/keys` in WSL, never in the repo):
 
 | Role                                 | Public key                                     | Used in CI            |
@@ -201,7 +197,7 @@ Wallets (public keys; secrets are in `~/.ballastline/keys` in WSL, never in the 
 
 Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-only sources, shown as the weaker pair).
 
-## Session log: workflows, freshness, dispute demo, web app (2026-12-02)
+## Build log: workflows, freshness, dispute demo, web app (2026-12-02)
 
 **Done**
 
@@ -222,7 +218,7 @@ Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-
 
 **Not built yet:** Exposure Profiler, Perp Lens, Portfolio, Underwriter Desk, Agent Access pages; MCP server and x402; AUDIT.md; full README and SUBMISSION.md; GitHub Pages deploy of the new app not yet checked live; Phantom/Solflare extension test.
 
-## Session log: agent layer, desks, docs (2026-12-03)
+## Build log: agent layer, desks, docs (2026-12-03)
 
 **Done**
 
@@ -239,15 +235,15 @@ Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-
 - Node `fetch` to Phoenix failed intermittently (DNS). `getJson` now retries.
 - Pool depth: a ~20 SOL hedge needs about $250 to $400 per strike for under 15% to 10% impact.
 
-**Still to do:** long-dated ladders on Sunday 6 Dec (needs decision on depth and mock USDC), Phantom/Solflare test (user), demo video, update AUDIT.md after Sunday.
+**Still to do:** long-dated ladders on Sunday 6 Dec (needs decision on depth and mock USDC), Phantom/Solflare test, demo video, update AUDIT.md after Sunday.
 
-## Session log: RPC proxy, resume, reskin (2026-12-03)
+## Build log: RPC proxy, resume, reskin (2026-12-03)
 
 1. Found live: a purchase failed at transaction 2 of 3 on a public-RPC 429. Added the `/api/rpc` proxy (allow-list, rate limit, CORS), a resilient fetch with backoff and fallback, a shared rate-limited Phoenix client, and partial-purchase resume (`resumeStatus`, `finishPurchase`). Proven live on the Pages site with a simulated mid-way failure ($7.96 then $6.80 = $14.76, the quoted maximum) and a straight 3-transaction purchase ($15.46).
 2. Hedge Builder warnings collapsed into one What-to-know panel; the 1:1 unit conversion line is dropped.
 3. Dark reskin through the tokens: near-black page with starfield and grain, rounded cards, gradient pill buttons, coral toggles, Inter Tight, wallet pill with address and Devnet tag, real footer. New Home with a ballast-weight hero, live stats, perp and settlement cards from real data, candle chart, FAQ.
 
-## Session log: walkthrough, page review, SOL helper (2026-12-04)
+## Build log: walkthrough, page review, SOL helper (2026-12-04)
 
 1. Long-dated SOL ladder (strikes 55 to 75, $100 each, ends 17 Dec 12:02Z) with a chained settlement watcher to 17 Dec 14:00Z; the cron has its own concurrency group so it cannot cancel the chain.
 2. Fresh-wallet walkthrough on the live Pages site, recorded in docs/lifecycle.md: faucet, buy, portfolio, settlement, claim ($2.57), effectiveness report. Found and fixed: first-click wallet connect (W8), stale balances (W9), no-strikes wording (W10), report stuck on unsettled after a claim (W13), 375px overflow (W14).

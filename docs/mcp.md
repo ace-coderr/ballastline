@@ -6,7 +6,7 @@ Live at `https://ballastline-api.vercel.app`. Devnet only; payments are mock USD
 
 MCP (streamable HTTP, stateless, no sign-in): `POST https://ballastline-api.vercel.app/mcp`.
 
-For clients that only speak stdio (Claude Desktop):
+For clients that only speak stdio (any MCP-compatible client):
 
 ```json
 {
