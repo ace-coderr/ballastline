@@ -1,6 +1,6 @@
 # Ballastline self-audit
 
-Written 3 December 2026 by the builders, against commit `3b03031` and the live devnet deployment. This is **not** an independent audit. It lists what we checked, what we found, what we fixed, and what is still open or only accepted. Findings we found by running the system are marked with how we found them.
+Written 3 December 2026 by the builders, against commit `a1e3670` and the live devnet deployment. This is **not** an independent audit. It lists what we checked, what we found, what we fixed, and what is still open or only accepted. Findings we found by running the system are marked with how we found them.
 
 Everything is devnet and mock USDC. No finding here involves real funds.
 
@@ -99,6 +99,16 @@ A real purchase from the Hedge Builder failed at "Sending transaction 2 of 3" wi
 - **Proven live** on the GitHub Pages site: with a debug hook failing after the first transaction, 2 of 5 tickets were bought ($7.96 paid), resuming bought only the other 3, and the total was $14.76, equal to the quoted maximum. A straight three-transaction purchase paid $15.46 against a quoted maximum of $15.46.
 
 Still true: the saved record lives in the browser that made the purchase. If someone clears their storage mid-way, the tickets are in their wallet and visible on the Portfolio page, but the page cannot offer to finish. A resume re-sends the original minimum-output guard, so if the price has moved a lot the swap reverts instead of buying at a worse price, and the person re-prices from the builder.
+
+### Found by the fresh-wallet walkthrough (W8 to W12, O3)
+
+Run on the live GitHub Pages site with a browser that had never seen the app.
+
+- **W8, first connect did nothing.** Choosing the Devnet Test Wallet selected it but left the page on "Connect wallet"; a second try worked. Cause: the wallet provider attaches its listeners to a newly selected wallet in an effect that runs after the button's own effect, so connecting in the same commit announced the connection to nobody. Fixed by connecting one tick later; verified on a cleared browser. This affected the first visit of every new user.
+- **W9, stale balances.** The faucet added 1,000 mock USDC but the page kept showing 0, and a SOL transfer did not show up until a reload. Balances are now re-read every 12 seconds while the tab is visible and again 4 and 10 seconds after a faucet call.
+- **W10.** On a ladder with strikes only on one side of the price (a 35-minute ladder is narrow) asking for the other direction showed "Something went wrong. No live ladder rungs at or above today's price." It is now a plain notice that says this ladder cannot build that hedge and what to try.
+- **W11, open.** pm-AMM's faucet gives mock USDC but its SOL drip is switched off, so a new visitor needs devnet SOL (about 0.05) from an external faucet, which can require a sign-in. The Buy panel says exactly this and links it. We funded the walkthrough wallet ourselves.
+- **O3, settlement watcher chain.** GitHub keeps one pending run per concurrency group, and a newer pending run cancels the older. The 5-minute cron shared the watchers' group, so a cron tick could cancel the next link of a chained watcher. The cron now has its own group.
 
 ## Agent API (MCP and x402)
 
