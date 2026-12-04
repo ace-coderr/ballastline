@@ -51,6 +51,7 @@ import {
   type SizeInput,
 } from "../lib/hedge";
 import { useAsync, useNow, usePolling } from "../lib/hooks";
+import { nextPlanned, plannedMessage, usePlanned } from "../lib/schedule";
 import { loadLadders, type LadderGroup } from "../lib/ladders";
 import { saveReceipt } from "../lib/portfolio";
 import { notifyBalancesChanged, requestMockUsdc, useBalances } from "../wallet/useBalances";
@@ -108,6 +109,7 @@ export function HedgeBuilder() {
   const userPicked = useRef(fromProfile);
 
   const now = useNow(1000);
+  const planned = usePlanned();
   // One read of every live ladder; assets without one are labelled in the picker.
   const ladders = useAsync(() => loadLadders(getConnection(), { recentSecs: 0 }), []);
   usePolling(ladders.reload, 30_000);
@@ -288,7 +290,9 @@ export function HedgeBuilder() {
               />
             ) : groups.length === 0 ? (
               <Notice tone="warning" title="No live ladder for this asset right now.">
-                Each ladder runs until a set end time and new ones are added on a schedule.{" "}
+                {plannedMessage(
+                  nextPlanned(planned, now * 1000, asset) ?? nextPlanned(planned, now * 1000),
+                )}{" "}
                 {liveAssets.size > 0 ? (
                   <>
                     Live now:{" "}

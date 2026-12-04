@@ -69,12 +69,21 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="nav-right">
             <WalletButton />
             <button
-              className="btn secondary small nav-toggle"
+              className="nav-toggle"
               aria-expanded={open}
-              aria-label="Toggle menu"
+              aria-label="Open navigation menu"
+              title="Navigation menu"
               onClick={() => setOpen((o) => !o)}
             >
-              Menu
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <path
+                  d={open ? "M4 4l12 12M16 4L4 16" : "M3 6h14M3 10h14M3 14h14"}
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              </svg>
             </button>
           </div>
         </div>

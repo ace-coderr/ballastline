@@ -21,12 +21,14 @@ import {
 import { getConnection } from "../lib/config";
 import { explorerAddr, fmtDateTime, fmtPct, fmtUsd, shortAddr } from "../lib/format";
 import { useAsync, useNow, usePolling } from "../lib/hooks";
+import { nextPlanned, plannedMessage, usePlanned } from "../lib/schedule";
 import { loadLadders, strikeOf, UNDERLYING_LABEL, type LadderGroup } from "../lib/ladders";
 
 export function LadderMarkets() {
   const ladders = useAsync(() => loadLadders(getConnection()), []);
   usePolling(ladders.reload, 20_000);
   const now = useNow(1000);
+  const planned = usePlanned();
 
   const { live, ended } = useMemo(() => {
     const all = (ladders.data ?? []).filter((g) => g.markets.some((m) => m.funded));
@@ -49,7 +51,7 @@ export function LadderMarkets() {
       {ladders.error && <ErrorState message={ladders.error} onRetry={ladders.reload} />}
       {ladders.data && live.length === 0 && (
         <EmptyState title="No ladders are live right now">
-          Ladders are created on a schedule and on demand. They appear here as soon as they are
+          {plannedMessage(nextPlanned(planned, now * 1000))} Ladders appear here as soon as they are
           funded.
         </EmptyState>
       )}

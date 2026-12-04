@@ -178,7 +178,7 @@ main {
   font-size: clamp(2rem, 4.4vw, 3rem);
   margin-bottom: var(--space-3);
 }
-.page-head p {
+.page-head p:not(.eyebrow) {
   max-width: 62ch;
   color: var(--color-textMuted);
   font-size: var(--font-size-lg);
@@ -277,8 +277,20 @@ main {
   gap: var(--space-2);
   justify-self: end;
 }
-.nav-toggle {
+.nav .nav-toggle {
   display: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-borderStrong);
+  background: var(--color-surfaceAlt);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.nav .nav-toggle:hover {
+  border-color: var(--color-coral);
 }
 @media (max-width: 940px) {
   .nav .container {
@@ -289,7 +301,7 @@ main {
   .nav-right {
     grid-column: 2;
   }
-  .nav-toggle {
+  .nav .nav-toggle {
     display: inline-flex;
   }
   .nav-links {

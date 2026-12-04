@@ -1,0 +1,8 @@
+{
+  "note": "Planned ladder launches, shown in the app when no ladder is live. Plans, not promises: a launch can slip if devnet SOL or mock USDC is short. Times are UTC. Commodity ladders launch inside CME trading hours and expire inside them.",
+  "planned": [
+    { "asset": "GOLD", "launchAt": "2026-12-07T08:30:00Z", "expiresAt": "2026-12-15T15:00:00Z" },
+    { "asset": "WTI", "launchAt": "2026-12-07T08:40:00Z", "expiresAt": "2026-12-15T15:00:00Z" },
+    { "asset": "COPPER", "launchAt": "2026-12-07T08:50:00Z", "expiresAt": "2026-12-15T15:00:00Z" }
+  ]
+}

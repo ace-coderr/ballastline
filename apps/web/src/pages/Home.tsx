@@ -6,9 +6,10 @@ import { CandleChart } from "../components/CandleChart";
 import { Badge, Card, Segmented, Spinner } from "../components/ui";
 import { CONFIG, getConnection } from "../lib/config";
 import { fmtIso, fmtPct, fmtUsd } from "../lib/format";
-import { useAsync, usePolling } from "../lib/hooks";
+import { useAsync, useNow, usePolling } from "../lib/hooks";
 import { loadChainStats, loadCloses, loadMarks, loadPerpSample } from "../lib/home";
 import { useSeen } from "../lib/reveal";
+import { nextPlanned, plannedShort, usePlanned } from "../lib/schedule";
 
 const CHART_ASSETS = [
   { value: "SOL", label: "SOL" },
@@ -56,6 +57,8 @@ export function Home() {
   const [sym, setSym] = useState<(typeof CHART_ASSETS)[number]["value"]>("SOL");
   const closes = useAsync(() => loadCloses(sym), [sym]);
   const [liveRef, liveSeen] = useSeen<HTMLDivElement>();
+  const planned = usePlanned();
+  const nowSec = useNow(60_000);
 
   const m = (s: string) => marks.data?.find((x) => x.symbol === s);
   const pill = (symbol: string, label: string): PillSpec | null => {
@@ -112,6 +115,9 @@ export function Home() {
       <div className="stats-strip" ref={liveRef} aria-label="Live figures">
         <Stat
           label="Live ladders"
+          note={
+            c && c.liveLadders === 0 ? plannedShort(nextPlanned(planned, nowSec * 1000)) : undefined
+          }
           title={chainTitle}
           loading={chain.loading && !c}
           value={c && <AnimatedNumber value={c.liveLadders} />}
@@ -339,16 +345,19 @@ function Stat({
   value,
   title,
   loading,
+  note,
 }: {
   label: string;
   value: React.ReactNode;
   title: string;
   loading: boolean;
+  note?: string | undefined;
 }) {
   return (
     <div className="stat-panel" title={title}>
       <div className="n">{loading ? <span className="skeleton" /> : (value ?? "n/a")}</div>
       <div className="k">{label}</div>
+      {note && <div className="k note">{note}</div>}
     </div>
   );
 }

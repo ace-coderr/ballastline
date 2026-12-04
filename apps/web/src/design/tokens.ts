@@ -51,7 +51,7 @@ export const tokens = {
     },
     weight: { regular: "400", medium: "500", bold: "650" },
     lineHeight: { tight: "1.08", normal: "1.55" },
-    tracking: { tight: "-0.035em", snug: "-0.02em" },
+    tracking: { tight: "-0.015em", snug: "-0.008em" },
   },
   space: {
     0: "0",

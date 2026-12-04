@@ -23,6 +23,7 @@ export const CONFIG = {
   /** Agent layer (MCP server and x402 pay-per-quote), deployed on Vercel. */
   api: (import.meta.env.VITE_API_URL as string | undefined) || "https://ballastline-api.vercel.app",
   repo: "https://github.com/ace-coderr/ballastline",
+  repoRaw: "https://raw.githubusercontent.com/ace-coderr/ballastline/main",
   /** Settlement evidence published by the settle workflow. */
   evidenceBase: "https://raw.githubusercontent.com/ace-coderr/ballastline/evidence",
   faucet: "https://pm-amm-devnet.vercel.app/api/faucet",
