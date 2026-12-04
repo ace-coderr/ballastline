@@ -1,10 +1,10 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { useEffect, useState } from "react";
-import { CONFIG } from "../lib/config";
 import { fmtNum, shortAddr } from "../lib/format";
 import { TestWalletName } from "../wallet/burner";
 import { requestMockUsdc, useBalances } from "../wallet/useBalances";
+import { SolHelper } from "./SolHelper";
 import { Button, Notice } from "./ui";
 
 const INSTALL: Record<string, string> = {
@@ -148,12 +148,8 @@ export function WalletButton() {
             <strong>{bal.usdc !== null ? fmtNum(Number(bal.usdc)) : "…"}</strong>
           </div>
           {bal.sol !== null && bal.sol < 0.05 && (
-            <Notice tone="warning">
-              You need a little devnet SOL (about 0.05) for fees. Get some at{" "}
-              <a href={CONFIG.solFaucet} target="_blank" rel="noreferrer">
-                faucet.solana.com
-              </a>{" "}
-              (choose Devnet) and paste your address above.
+            <Notice tone="warning" title="Get devnet SOL">
+              <SolHelper address={publicKey.toBase58()} />
             </Notice>
           )}
           <div className="stack" style={{ marginTop: "var(--space-3)" }}>

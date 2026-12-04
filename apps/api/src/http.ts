@@ -14,6 +14,7 @@ import {
   quoteHedgeTool,
   ToolError,
 } from "./tools";
+import { dripHandler, loadDripConfig } from "./drip";
 import { rpcProxy } from "./rpc";
 import { decodeHeader, encodeHeader, PaymentError, type PaymentPayload } from "./x402";
 
@@ -111,7 +112,7 @@ async function readBody(req: Req): Promise<unknown> {
 }
 
 export type Route =
-  "health" | "rpc" | "mcp" | "ladders" | "exposure" | "quote" | "distribution" | "perp";
+  "health" | "rpc" | "drip" | "mcp" | "ladders" | "exposure" | "quote" | "distribution" | "perp";
 
 export function makeHandler(route: Route) {
   return async (req: Req, res: ServerResponse): Promise<void> => {
@@ -150,6 +151,7 @@ export function makeHandler(route: Route) {
           network: "solana-devnet",
           time: new Date().toISOString(),
           payments: cfg.feePayer ? "enabled" : "not configured",
+          drip: loadDripConfig().enabled ? "enabled" : "off",
           priceMockUsdc: Number(cfg.priceRaw) / 1e6,
           payTo: cfg.payTo.toBase58(),
           feePayer: cfg.feePayer?.publicKey.toBase58() ?? null,
@@ -164,6 +166,11 @@ export function makeHandler(route: Route) {
             "compare_with_perp",
           ],
         });
+        return;
+      }
+
+      if (route === "drip") {
+        await dripHandler(req, res, conn, loadDripConfig(), send);
         return;
       }
 

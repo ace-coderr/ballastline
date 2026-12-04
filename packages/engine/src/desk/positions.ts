@@ -1,7 +1,7 @@
 /** What a wallet holds in ladder markets, valued at the pool mid or at settlement. */
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { Connection, PublicKey } from "@solana/web3.js";
-import { loadLadders, strikeOf, type LadderMarket } from "./ladders";
+import { loadLadders, strikeOf, type LadderGroup, type LadderMarket } from "./ladders";
 
 export type PositionSide = "yes" | "no";
 
@@ -22,8 +22,10 @@ export interface WalletPosition {
 export async function loadPositions(
   conn: Connection,
   wallet: PublicKey,
+  /** Ladders already read by the caller (saves a second read). Default: the last 7 days. */
+  loaded?: LadderGroup[],
 ): Promise<WalletPosition[]> {
-  const groups = await loadLadders(conn, { recentSecs: 7 * 86_400 });
+  const groups = loaded ?? (await loadLadders(conn, { recentSecs: 7 * 86_400 }));
   const markets = groups.flatMap((g) => g.markets).filter((m) => m.funded || m.state.resolved);
   const atas = markets.flatMap((m) => [
     getAssociatedTokenAddressSync(m.state.yesMint, wallet, true),

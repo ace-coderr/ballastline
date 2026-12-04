@@ -22338,7 +22338,7 @@ var require_index_cjs = __commonJS({
       return value._bn !== void 0;
     }
     var uniquePublicKeyCounter = 1;
-    var PublicKey13 = class _PublicKey2 extends Struct {
+    var PublicKey14 = class _PublicKey2 extends Struct {
       /**
        * Create a new PublicKey object
        * @param value ed25519 public key as buffer or base-58 encoded string
@@ -22500,9 +22500,9 @@ var require_index_cjs = __commonJS({
         return isOnCurve(pubkey.toBytes());
       }
     };
-    _PublicKey = PublicKey13;
-    PublicKey13.default = new _PublicKey("11111111111111111111111111111111");
-    SOLANA_SCHEMA.set(PublicKey13, {
+    _PublicKey = PublicKey14;
+    PublicKey14.default = new _PublicKey("11111111111111111111111111111111");
+    SOLANA_SCHEMA.set(PublicKey14, {
       kind: "struct",
       fields: [["_bn", "u256"]]
     });
@@ -22534,7 +22534,7 @@ var require_index_cjs = __commonJS({
        * The public key for this account
        */
       get publicKey() {
-        return new PublicKey13(this._publicKey);
+        return new PublicKey14(this._publicKey);
       }
       /**
        * The **unencrypted** secret key for this account. The first 32 bytes
@@ -22545,7 +22545,7 @@ var require_index_cjs = __commonJS({
         return buffer.Buffer.concat([this._secretKey, this._publicKey], 64);
       }
     };
-    var BPF_LOADER_DEPRECATED_PROGRAM_ID = new PublicKey13("BPFLoader1111111111111111111111111111111111");
+    var BPF_LOADER_DEPRECATED_PROGRAM_ID = new PublicKey14("BPFLoader1111111111111111111111111111111111");
     var PACKET_DATA_SIZE = 1280 - 40 - 8;
     var VERSION_PREFIX_MASK = 127;
     var SIGNATURE_LENGTH_IN_BYTES = 64;
@@ -22776,7 +22776,7 @@ var require_index_cjs = __commonJS({
           const [payerAddress] = writableSigners[0];
           assert2(payerAddress === this.payer.toBase58(), "Expected first writable signer key to be the fee payer");
         }
-        const staticAccountKeys = [...writableSigners.map(([address]) => new PublicKey13(address)), ...readonlySigners.map(([address]) => new PublicKey13(address)), ...writableNonSigners.map(([address]) => new PublicKey13(address)), ...readonlyNonSigners.map(([address]) => new PublicKey13(address))];
+        const staticAccountKeys = [...writableSigners.map(([address]) => new PublicKey14(address)), ...readonlySigners.map(([address]) => new PublicKey14(address)), ...writableNonSigners.map(([address]) => new PublicKey14(address)), ...readonlyNonSigners.map(([address]) => new PublicKey14(address))];
         return [header, staticAccountKeys];
       }
       extractTableLookup(lookupTable) {
@@ -22800,7 +22800,7 @@ var require_index_cjs = __commonJS({
         const drainedKeys = new Array();
         for (const [address, keyMeta] of this.keyMetaMap.entries()) {
           if (keyMetaFilter(keyMeta)) {
-            const key = new PublicKey13(address);
+            const key = new PublicKey14(address);
             const lookupTableIndex = lookupTableEntries.findIndex((entry) => entry.equals(key));
             if (lookupTableIndex >= 0) {
               assert2(lookupTableIndex < 256, "Max lookup table index exceeded");
@@ -22835,7 +22835,7 @@ var require_index_cjs = __commonJS({
         this.instructions = void 0;
         this.indexToProgramIds = /* @__PURE__ */ new Map();
         this.header = args.header;
-        this.accountKeys = args.accountKeys.map((account) => new PublicKey13(account));
+        this.accountKeys = args.accountKeys.map((account) => new PublicKey14(account));
         this.recentBlockhash = args.recentBlockhash;
         this.instructions = args.instructions;
         this.instructions.forEach((ix) => this.indexToProgramIds.set(ix.programIdIndex, this.accountKeys[ix.programIdIndex]));
@@ -22961,7 +22961,7 @@ var require_index_cjs = __commonJS({
         let accountKeys = [];
         for (let i = 0; i < accountCount; i++) {
           const account = guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH);
-          accountKeys.push(new PublicKey13(buffer.Buffer.from(account)));
+          accountKeys.push(new PublicKey14(buffer.Buffer.from(account)));
         }
         const recentBlockhash = guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH);
         const instructionCount = decodeLength(byteArray);
@@ -23185,7 +23185,7 @@ var require_index_cjs = __commonJS({
         const staticAccountKeys = [];
         const staticAccountKeysLength = decodeLength(byteArray);
         for (let i = 0; i < staticAccountKeysLength; i++) {
-          staticAccountKeys.push(new PublicKey13(guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH)));
+          staticAccountKeys.push(new PublicKey14(guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH)));
         }
         const recentBlockhash = bs58__default.default.encode(guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH));
         const instructionCount = decodeLength(byteArray);
@@ -23205,7 +23205,7 @@ var require_index_cjs = __commonJS({
         const addressTableLookupsCount = decodeLength(byteArray);
         const addressTableLookups = [];
         for (let i = 0; i < addressTableLookupsCount; i++) {
-          const accountKey = new PublicKey13(guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH));
+          const accountKey = new PublicKey14(guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH));
           const writableIndexesLength = decodeLength(byteArray);
           const writableIndexes = guardedSplice(byteArray, 0, writableIndexesLength);
           const readonlyIndexesLength = decodeLength(byteArray);
@@ -23284,7 +23284,7 @@ var require_index_cjs = __commonJS({
         };
       }
     };
-    var Transaction2 = class _Transaction {
+    var Transaction3 = class _Transaction {
       /**
        * The first (payer) Transaction signature
        *
@@ -23445,7 +23445,7 @@ var require_index_cjs = __commonJS({
         });
         programIds.forEach((programId) => {
           accountMetas.push({
-            pubkey: new PublicKey13(programId),
+            pubkey: new PublicKey14(programId),
             isSigner: false,
             isWritable: false
           });
@@ -24038,15 +24038,15 @@ Missing signature for public key${sigErrors.missing.length === 1 ? "" : "(s)"} [
     var DEFAULT_TICKS_PER_SLOT = 64;
     var NUM_SLOTS_PER_SECOND = NUM_TICKS_PER_SECOND / DEFAULT_TICKS_PER_SLOT;
     var MS_PER_SLOT = 1e3 / NUM_SLOTS_PER_SECOND;
-    var SYSVAR_CLOCK_PUBKEY = new PublicKey13("SysvarC1ock11111111111111111111111111111111");
-    var SYSVAR_EPOCH_SCHEDULE_PUBKEY = new PublicKey13("SysvarEpochSchedu1e111111111111111111111111");
-    var SYSVAR_INSTRUCTIONS_PUBKEY = new PublicKey13("Sysvar1nstructions1111111111111111111111111");
-    var SYSVAR_RECENT_BLOCKHASHES_PUBKEY = new PublicKey13("SysvarRecentB1ockHashes11111111111111111111");
-    var SYSVAR_RENT_PUBKEY2 = new PublicKey13("SysvarRent111111111111111111111111111111111");
-    var SYSVAR_REWARDS_PUBKEY = new PublicKey13("SysvarRewards111111111111111111111111111111");
-    var SYSVAR_SLOT_HASHES_PUBKEY = new PublicKey13("SysvarS1otHashes111111111111111111111111111");
-    var SYSVAR_SLOT_HISTORY_PUBKEY = new PublicKey13("SysvarS1otHistory11111111111111111111111111");
-    var SYSVAR_STAKE_HISTORY_PUBKEY = new PublicKey13("SysvarStakeHistory1111111111111111111111111");
+    var SYSVAR_CLOCK_PUBKEY = new PublicKey14("SysvarC1ock11111111111111111111111111111111");
+    var SYSVAR_EPOCH_SCHEDULE_PUBKEY = new PublicKey14("SysvarEpochSchedu1e111111111111111111111111");
+    var SYSVAR_INSTRUCTIONS_PUBKEY = new PublicKey14("Sysvar1nstructions1111111111111111111111111");
+    var SYSVAR_RECENT_BLOCKHASHES_PUBKEY = new PublicKey14("SysvarRecentB1ockHashes11111111111111111111");
+    var SYSVAR_RENT_PUBKEY2 = new PublicKey14("SysvarRent111111111111111111111111111111111");
+    var SYSVAR_REWARDS_PUBKEY = new PublicKey14("SysvarRewards111111111111111111111111111111");
+    var SYSVAR_SLOT_HASHES_PUBKEY = new PublicKey14("SysvarS1otHashes111111111111111111111111111");
+    var SYSVAR_SLOT_HISTORY_PUBKEY = new PublicKey14("SysvarS1otHistory11111111111111111111111111");
+    var SYSVAR_STAKE_HISTORY_PUBKEY = new PublicKey14("SysvarStakeHistory1111111111111111111111111");
     var SendTransactionError = class extends Error {
       constructor({
         action,
@@ -24237,8 +24237,8 @@ Message: ${transactionMessage}.
       static fromAccountData(buffer2) {
         const nonceAccount = NonceAccountLayout.decode(toBuffer(buffer2), 0);
         return new _NonceAccount({
-          authorizedPubkey: new PublicKey13(nonceAccount.authorizedPubkey),
-          nonce: new PublicKey13(nonceAccount.nonce).toString(),
+          authorizedPubkey: new PublicKey14(nonceAccount.authorizedPubkey),
+          nonce: new PublicKey14(nonceAccount.nonce).toString(),
           feeCalculator: nonceAccount.feeCalculator
         });
       }
@@ -24300,7 +24300,7 @@ Message: ${transactionMessage}.
           newAccountPubkey: instruction.keys[1].pubkey,
           lamports,
           space,
-          programId: new PublicKey13(programId)
+          programId: new PublicKey14(programId)
         };
       }
       /**
@@ -24335,7 +24335,7 @@ Message: ${transactionMessage}.
           toPubkey: instruction.keys[2].pubkey,
           lamports,
           seed,
-          programId: new PublicKey13(programId)
+          programId: new PublicKey14(programId)
         };
       }
       /**
@@ -24366,10 +24366,10 @@ Message: ${transactionMessage}.
         } = decodeData$1(SYSTEM_INSTRUCTION_LAYOUTS.AllocateWithSeed, instruction.data);
         return {
           accountPubkey: instruction.keys[0].pubkey,
-          basePubkey: new PublicKey13(base),
+          basePubkey: new PublicKey14(base),
           seed,
           space,
-          programId: new PublicKey13(programId)
+          programId: new PublicKey14(programId)
         };
       }
       /**
@@ -24383,7 +24383,7 @@ Message: ${transactionMessage}.
         } = decodeData$1(SYSTEM_INSTRUCTION_LAYOUTS.Assign, instruction.data);
         return {
           accountPubkey: instruction.keys[0].pubkey,
-          programId: new PublicKey13(programId)
+          programId: new PublicKey14(programId)
         };
       }
       /**
@@ -24399,9 +24399,9 @@ Message: ${transactionMessage}.
         } = decodeData$1(SYSTEM_INSTRUCTION_LAYOUTS.AssignWithSeed, instruction.data);
         return {
           accountPubkey: instruction.keys[0].pubkey,
-          basePubkey: new PublicKey13(base),
+          basePubkey: new PublicKey14(base),
           seed,
-          programId: new PublicKey13(programId)
+          programId: new PublicKey14(programId)
         };
       }
       /**
@@ -24420,11 +24420,11 @@ Message: ${transactionMessage}.
         return {
           fromPubkey: instruction.keys[0].pubkey,
           newAccountPubkey: instruction.keys[1].pubkey,
-          basePubkey: new PublicKey13(base),
+          basePubkey: new PublicKey14(base),
           seed,
           lamports,
           space,
-          programId: new PublicKey13(programId)
+          programId: new PublicKey14(programId)
         };
       }
       /**
@@ -24438,7 +24438,7 @@ Message: ${transactionMessage}.
         } = decodeData$1(SYSTEM_INSTRUCTION_LAYOUTS.InitializeNonceAccount, instruction.data);
         return {
           noncePubkey: instruction.keys[0].pubkey,
-          authorizedPubkey: new PublicKey13(authorized2)
+          authorizedPubkey: new PublicKey14(authorized2)
         };
       }
       /**
@@ -24481,14 +24481,14 @@ Message: ${transactionMessage}.
         return {
           noncePubkey: instruction.keys[0].pubkey,
           authorizedPubkey: instruction.keys[1].pubkey,
-          newAuthorizedPubkey: new PublicKey13(authorized2)
+          newAuthorizedPubkey: new PublicKey14(authorized2)
         };
       }
       /**
        * @internal
        */
       static checkProgramId(programId) {
-        if (!programId.equals(SystemProgram5.programId)) {
+        if (!programId.equals(SystemProgram6.programId)) {
           throw new Error("invalid instruction; programId is not SystemProgram");
         }
       }
@@ -24555,7 +24555,7 @@ Message: ${transactionMessage}.
         layout: BufferLayout__namespace.struct([BufferLayout__namespace.u32("instruction")])
       }
     });
-    var SystemProgram5 = class _SystemProgram {
+    var SystemProgram6 = class _SystemProgram {
       /**
        * @internal
        */
@@ -24713,7 +24713,7 @@ Message: ${transactionMessage}.
        * Generate a transaction that creates a new Nonce account
        */
       static createNonceAccount(params) {
-        const transaction = new Transaction2();
+        const transaction = new Transaction3();
         if ("basePubkey" in params && "seed" in params) {
           transaction.add(_SystemProgram.createAccountWithSeed({
             fromPubkey: params.fromPubkey,
@@ -24890,7 +24890,7 @@ Message: ${transactionMessage}.
         });
       }
     };
-    SystemProgram5.programId = new PublicKey13("11111111111111111111111111111111");
+    SystemProgram6.programId = new PublicKey14("11111111111111111111111111111111");
     var CHUNK_SIZE = PACKET_DATA_SIZE - 300;
     var Loader = class _Loader {
       /**
@@ -24933,29 +24933,29 @@ Message: ${transactionMessage}.
               return false;
             }
             if (programInfo.data.length !== data.length) {
-              transaction = transaction || new Transaction2();
-              transaction.add(SystemProgram5.allocate({
+              transaction = transaction || new Transaction3();
+              transaction.add(SystemProgram6.allocate({
                 accountPubkey: program.publicKey,
                 space: data.length
               }));
             }
             if (!programInfo.owner.equals(programId)) {
-              transaction = transaction || new Transaction2();
-              transaction.add(SystemProgram5.assign({
+              transaction = transaction || new Transaction3();
+              transaction.add(SystemProgram6.assign({
                 accountPubkey: program.publicKey,
                 programId
               }));
             }
             if (programInfo.lamports < balanceNeeded) {
-              transaction = transaction || new Transaction2();
-              transaction.add(SystemProgram5.transfer({
+              transaction = transaction || new Transaction3();
+              transaction.add(SystemProgram6.transfer({
                 fromPubkey: payer.publicKey,
                 toPubkey: program.publicKey,
                 lamports: balanceNeeded - programInfo.lamports
               }));
             }
           } else {
-            transaction = new Transaction2().add(SystemProgram5.createAccount({
+            transaction = new Transaction3().add(SystemProgram6.createAccount({
               fromPubkey: payer.publicKey,
               newAccountPubkey: program.publicKey,
               lamports: balanceNeeded > 0 ? balanceNeeded : 1,
@@ -24985,7 +24985,7 @@ Message: ${transactionMessage}.
             bytesLength: 0,
             bytesLengthPadding: 0
           }, data2);
-          const transaction = new Transaction2().add({
+          const transaction = new Transaction3().add({
             keys: [{
               pubkey: program.publicKey,
               isSigner: true,
@@ -25012,7 +25012,7 @@ Message: ${transactionMessage}.
             instruction: 1
             // Finalize instruction
           }, data2);
-          const transaction = new Transaction2().add({
+          const transaction = new Transaction3().add({
             keys: [{
               pubkey: program.publicKey,
               isSigner: true,
@@ -25057,7 +25057,7 @@ Message: ${transactionMessage}.
       }
     };
     Loader.chunkSize = CHUNK_SIZE;
-    var BPF_LOADER_PROGRAM_ID = new PublicKey13("BPFLoader2111111111111111111111111111111111");
+    var BPF_LOADER_PROGRAM_ID = new PublicKey14("BPFLoader2111111111111111111111111111111111");
     var BpfLoader = class {
       /**
        * Minimum number of signatures required to load a program not including
@@ -25853,8 +25853,8 @@ Message: ${transactionMessage}.
           deactivationSlot: meta3.deactivationSlot,
           lastExtendedSlot: meta3.lastExtendedSlot,
           lastExtendedSlotStartIndex: meta3.lastExtendedStartIndex,
-          authority: meta3.authority.length !== 0 ? new PublicKey13(meta3.authority[0]) : void 0,
-          addresses: addresses.map((address) => new PublicKey13(address))
+          authority: meta3.authority.length !== 0 ? new PublicKey14(meta3.authority[0]) : void 0,
+          addresses: addresses.map((address) => new PublicKey14(address))
         };
       }
     };
@@ -25896,7 +25896,7 @@ Message: ${transactionMessage}.
       );
       return `${protocol}//${hostish}${websocketPort}${rest}`;
     }
-    var PublicKeyFromString = superstruct.coerce(superstruct.instance(PublicKey13), superstruct.string(), (value) => new PublicKey13(value));
+    var PublicKeyFromString = superstruct.coerce(superstruct.instance(PublicKey14), superstruct.string(), (value) => new PublicKey14(value));
     var RawAccountDataResult = superstruct.tuple([superstruct.string(), superstruct.literal("base64")]);
     var BufferFromRawAccountData = superstruct.coerce(superstruct.instance(buffer.Buffer), RawAccountDataResult, (value) => buffer.Buffer.from(value[0], "base64"));
     var BLOCKHASH_CACHE_TIMEOUT_MS = 30 * 1e3;
@@ -25981,7 +25981,7 @@ Message: ${transactionMessage}.
       if (version4 === 0) {
         return new MessageV0({
           header: response.header,
-          staticAccountKeys: response.accountKeys.map((accountKey) => new PublicKey13(accountKey)),
+          staticAccountKeys: response.accountKeys.map((accountKey) => new PublicKey14(accountKey)),
           recentBlockhash: response.recentBlockhash,
           compiledInstructions: response.instructions.map((ix) => ({
             programIdIndex: ix.programIdIndex,
@@ -28171,7 +28171,7 @@ Message: ${transactionMessage}.
           }) => {
             return {
               meta: meta3,
-              transaction: Transaction2.populate(transaction.message, transaction.signatures)
+              transaction: Transaction3.populate(transaction.message, transaction.signatures)
             };
           })
         };
@@ -28246,7 +28246,7 @@ Message: ${transactionMessage}.
         const signatures = result.transaction.signatures;
         return {
           ...result,
-          transaction: Transaction2.populate(message, signatures)
+          transaction: Transaction3.populate(message, signatures)
         };
       }
       /**
@@ -28533,15 +28533,15 @@ Message: ${transactionMessage}.
           return res2.result;
         }
         let transaction;
-        if (transactionOrMessage instanceof Transaction2) {
+        if (transactionOrMessage instanceof Transaction3) {
           let originalTx = transactionOrMessage;
-          transaction = new Transaction2();
+          transaction = new Transaction3();
           transaction.feePayer = originalTx.feePayer;
           transaction.instructions = transactionOrMessage.instructions;
           transaction.nonceInfo = originalTx.nonceInfo;
           transaction.signatures = originalTx.signatures;
         } else {
-          transaction = Transaction2.populate(transactionOrMessage);
+          transaction = Transaction3.populate(transactionOrMessage);
           transaction._message = transaction._json = void 0;
         }
         if (configOrSigners !== void 0 && !Array.isArray(configOrSigners)) {
@@ -29346,7 +29346,7 @@ Message: ${transactionMessage}.
         await this._unsubscribeClientSubscription(clientSubscriptionId, "root change");
       }
     };
-    var Keypair2 = class _Keypair {
+    var Keypair3 = class _Keypair {
       /**
        * Create a new keypair instance.
        * Generate random keypair if no {@link Ed25519Keypair} is provided.
@@ -29421,7 +29421,7 @@ Message: ${transactionMessage}.
        * @returns {PublicKey} PublicKey
        */
       get publicKey() {
-        return new PublicKey13(this._keypair.publicKey);
+        return new PublicKey14(this._keypair.publicKey);
       }
       /**
        * The raw secret key for this keypair
@@ -29499,7 +29499,7 @@ Message: ${transactionMessage}.
           lookupTable: instruction.keys[0].pubkey,
           authority: instruction.keys[1].pubkey,
           payer: instruction.keys.length > 2 ? instruction.keys[2].pubkey : void 0,
-          addresses: addresses.map((buffer2) => new PublicKey13(buffer2))
+          addresses: addresses.map((buffer2) => new PublicKey14(buffer2))
         };
       }
       static decodeCloseLookupTable(instruction) {
@@ -29551,7 +29551,7 @@ Message: ${transactionMessage}.
       constructor() {
       }
       static createLookupTable(params) {
-        const [lookupTableAddress, bumpSeed] = PublicKey13.findProgramAddressSync([params.authority.toBuffer(), codecsNumbers.getU64Encoder().encode(params.recentSlot)], this.programId);
+        const [lookupTableAddress, bumpSeed] = PublicKey14.findProgramAddressSync([params.authority.toBuffer(), codecsNumbers.getU64Encoder().encode(params.recentSlot)], this.programId);
         const type = LOOKUP_TABLE_INSTRUCTION_LAYOUTS.CreateLookupTable;
         const data = encodeData(type, {
           recentSlot: BigInt(params.recentSlot),
@@ -29570,7 +29570,7 @@ Message: ${transactionMessage}.
           isSigner: true,
           isWritable: true
         }, {
-          pubkey: SystemProgram5.programId,
+          pubkey: SystemProgram6.programId,
           isSigner: false,
           isWritable: false
         }];
@@ -29618,7 +29618,7 @@ Message: ${transactionMessage}.
             isSigner: true,
             isWritable: true
           }, {
-            pubkey: SystemProgram5.programId,
+            pubkey: SystemProgram6.programId,
             isSigner: false,
             isWritable: false
           });
@@ -29670,7 +29670,7 @@ Message: ${transactionMessage}.
         });
       }
     };
-    AddressLookupTableProgram.programId = new PublicKey13("AddressLookupTab1e1111111111111111111111111");
+    AddressLookupTableProgram.programId = new PublicKey14("AddressLookupTab1e1111111111111111111111111");
     var ComputeBudgetInstruction = class {
       /**
        * @internal
@@ -29824,7 +29824,7 @@ Message: ${transactionMessage}.
         });
       }
     };
-    ComputeBudgetProgram4.programId = new PublicKey13("ComputeBudget111111111111111111111111111111");
+    ComputeBudgetProgram4.programId = new PublicKey14("ComputeBudget111111111111111111111111111111");
     var PRIVATE_KEY_BYTES$1 = 64;
     var PUBLIC_KEY_BYTES$1 = 32;
     var SIGNATURE_BYTES = 64;
@@ -29890,7 +29890,7 @@ Message: ${transactionMessage}.
         } = params;
         assert2(privateKey.length === PRIVATE_KEY_BYTES$1, `Private key must be ${PRIVATE_KEY_BYTES$1} bytes but received ${privateKey.length} bytes`);
         try {
-          const keypair = Keypair2.fromSecretKey(privateKey);
+          const keypair = Keypair3.fromSecretKey(privateKey);
           const publicKey3 = keypair.publicKey.toBytes();
           const signature2 = sign(message, keypair.secretKey);
           return this.createInstructionWithPublicKey({
@@ -29904,7 +29904,7 @@ Message: ${transactionMessage}.
         }
       }
     };
-    Ed25519Program.programId = new PublicKey13("Ed25519SigVerify111111111111111111111111111");
+    Ed25519Program.programId = new PublicKey14("Ed25519SigVerify111111111111111111111111111");
     var ecdsaSign = (msgHash, privKey) => {
       const signature2 = secp256k1.secp256k1.sign(msgHash, privKey);
       return [signature2.toCompactRawBytes(), signature2.recovery];
@@ -30038,9 +30038,9 @@ Message: ${transactionMessage}.
         }
       }
     };
-    Secp256k1Program.programId = new PublicKey13("KeccakSecp256k11111111111111111111111111111");
+    Secp256k1Program.programId = new PublicKey14("KeccakSecp256k11111111111111111111111111111");
     var _Lockup;
-    var STAKE_CONFIG_ID = new PublicKey13("StakeConfig11111111111111111111111111111111");
+    var STAKE_CONFIG_ID = new PublicKey14("StakeConfig11111111111111111111111111111111");
     var Authorized = class {
       /**
        * Create a new Authorized object
@@ -30071,7 +30071,7 @@ Message: ${transactionMessage}.
        */
     };
     _Lockup = Lockup;
-    Lockup.default = new _Lockup(0, 0, PublicKey13.default);
+    Lockup.default = new _Lockup(0, 0, PublicKey14.default);
     var StakeInstruction = class {
       /**
        * @internal
@@ -30109,8 +30109,8 @@ Message: ${transactionMessage}.
         } = decodeData$1(STAKE_INSTRUCTION_LAYOUTS.Initialize, instruction.data);
         return {
           stakePubkey: instruction.keys[0].pubkey,
-          authorized: new Authorized(new PublicKey13(authorized2.staker), new PublicKey13(authorized2.withdrawer)),
-          lockup: new Lockup(lockup2.unixTimestamp, lockup2.epoch, new PublicKey13(lockup2.custodian))
+          authorized: new Authorized(new PublicKey14(authorized2.staker), new PublicKey14(authorized2.withdrawer)),
+          lockup: new Lockup(lockup2.unixTimestamp, lockup2.epoch, new PublicKey14(lockup2.custodian))
         };
       }
       /**
@@ -30139,7 +30139,7 @@ Message: ${transactionMessage}.
         const o = {
           stakePubkey: instruction.keys[0].pubkey,
           authorizedPubkey: instruction.keys[2].pubkey,
-          newAuthorizedPubkey: new PublicKey13(newAuthorized),
+          newAuthorizedPubkey: new PublicKey14(newAuthorized),
           stakeAuthorizationType: {
             index: stakeAuthorizationType
           }
@@ -30165,8 +30165,8 @@ Message: ${transactionMessage}.
           stakePubkey: instruction.keys[0].pubkey,
           authorityBase: instruction.keys[1].pubkey,
           authoritySeed,
-          authorityOwner: new PublicKey13(authorityOwner),
-          newAuthorizedPubkey: new PublicKey13(newAuthorized),
+          authorityOwner: new PublicKey14(authorityOwner),
+          newAuthorizedPubkey: new PublicKey14(newAuthorized),
           stakeAuthorizationType: {
             index: stakeAuthorizationType
           }
@@ -30347,8 +30347,8 @@ Message: ${transactionMessage}.
        *   an address generated with `from`, a seed, and the Stake programId
        */
       static createAccountWithSeed(params) {
-        const transaction = new Transaction2();
-        transaction.add(SystemProgram5.createAccountWithSeed({
+        const transaction = new Transaction3();
+        transaction.add(SystemProgram6.createAccountWithSeed({
           fromPubkey: params.fromPubkey,
           newAccountPubkey: params.stakePubkey,
           basePubkey: params.basePubkey,
@@ -30372,8 +30372,8 @@ Message: ${transactionMessage}.
        * Generate a Transaction that creates a new Stake account
        */
       static createAccount(params) {
-        const transaction = new Transaction2();
-        transaction.add(SystemProgram5.createAccount({
+        const transaction = new Transaction3();
+        transaction.add(SystemProgram6.createAccount({
           fromPubkey: params.fromPubkey,
           newAccountPubkey: params.stakePubkey,
           lamports: params.lamports,
@@ -30404,7 +30404,7 @@ Message: ${transactionMessage}.
         } = params;
         const type = STAKE_INSTRUCTION_LAYOUTS.Delegate;
         const data = encodeData(type);
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys: [{
             pubkey: stakePubkey,
             isSigner: false,
@@ -30471,7 +30471,7 @@ Message: ${transactionMessage}.
             isWritable: false
           });
         }
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys,
           programId: this.programId,
           data
@@ -30518,7 +30518,7 @@ Message: ${transactionMessage}.
             isWritable: false
           });
         }
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys,
           programId: this.programId,
           data
@@ -30560,8 +30560,8 @@ Message: ${transactionMessage}.
        * Generate a Transaction that splits Stake tokens into another stake account
        */
       static split(params, rentExemptReserve) {
-        const transaction = new Transaction2();
-        transaction.add(SystemProgram5.createAccount({
+        const transaction = new Transaction3();
+        transaction.add(SystemProgram6.createAccount({
           fromPubkey: params.authorizedPubkey,
           newAccountPubkey: params.splitStakePubkey,
           lamports: rentExemptReserve,
@@ -30583,8 +30583,8 @@ Message: ${transactionMessage}.
           seed,
           lamports
         } = params;
-        const transaction = new Transaction2();
-        transaction.add(SystemProgram5.allocate({
+        const transaction = new Transaction3();
+        transaction.add(SystemProgram6.allocate({
           accountPubkey: splitStakePubkey,
           basePubkey,
           seed,
@@ -30592,7 +30592,7 @@ Message: ${transactionMessage}.
           programId: this.programId
         }));
         if (rentExemptReserve && rentExemptReserve > 0) {
-          transaction.add(SystemProgram5.transfer({
+          transaction.add(SystemProgram6.transfer({
             fromPubkey: params.authorizedPubkey,
             toPubkey: splitStakePubkey,
             lamports: rentExemptReserve
@@ -30616,7 +30616,7 @@ Message: ${transactionMessage}.
         } = params;
         const type = STAKE_INSTRUCTION_LAYOUTS.Merge;
         const data = encodeData(type);
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys: [{
             pubkey: stakePubkey,
             isSigner: false,
@@ -30685,7 +30685,7 @@ Message: ${transactionMessage}.
             isWritable: false
           });
         }
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys,
           programId: this.programId,
           data
@@ -30701,7 +30701,7 @@ Message: ${transactionMessage}.
         } = params;
         const type = STAKE_INSTRUCTION_LAYOUTS.Deactivate;
         const data = encodeData(type);
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys: [{
             pubkey: stakePubkey,
             isSigner: false,
@@ -30720,7 +30720,7 @@ Message: ${transactionMessage}.
         });
       }
     };
-    StakeProgram.programId = new PublicKey13("Stake11111111111111111111111111111111111111");
+    StakeProgram.programId = new PublicKey14("Stake11111111111111111111111111111111111111");
     StakeProgram.space = 200;
     var VoteInit = class {
       /** [0, 100] */
@@ -30772,7 +30772,7 @@ Message: ${transactionMessage}.
         return {
           votePubkey: instruction.keys[0].pubkey,
           nodePubkey: instruction.keys[3].pubkey,
-          voteInit: new VoteInit(new PublicKey13(voteInit2.nodePubkey), new PublicKey13(voteInit2.authorizedVoter), new PublicKey13(voteInit2.authorizedWithdrawer), voteInit2.commission)
+          voteInit: new VoteInit(new PublicKey14(voteInit2.nodePubkey), new PublicKey14(voteInit2.authorizedVoter), new PublicKey14(voteInit2.authorizedWithdrawer), voteInit2.commission)
         };
       }
       /**
@@ -30788,7 +30788,7 @@ Message: ${transactionMessage}.
         return {
           votePubkey: instruction.keys[0].pubkey,
           authorizedPubkey: instruction.keys[2].pubkey,
-          newAuthorizedPubkey: new PublicKey13(newAuthorized),
+          newAuthorizedPubkey: new PublicKey14(newAuthorized),
           voteAuthorizationType: {
             index: voteAuthorizationType
           }
@@ -30810,9 +30810,9 @@ Message: ${transactionMessage}.
         } = decodeData$1(VOTE_INSTRUCTION_LAYOUTS.AuthorizeWithSeed, instruction.data);
         return {
           currentAuthorityDerivedKeyBasePubkey: instruction.keys[2].pubkey,
-          currentAuthorityDerivedKeyOwnerPubkey: new PublicKey13(currentAuthorityDerivedKeyOwnerPubkey),
+          currentAuthorityDerivedKeyOwnerPubkey: new PublicKey14(currentAuthorityDerivedKeyOwnerPubkey),
           currentAuthorityDerivedKeySeed,
-          newAuthorizedPubkey: new PublicKey13(newAuthorized),
+          newAuthorizedPubkey: new PublicKey14(newAuthorized),
           voteAuthorizationType: {
             index: voteAuthorizationType
           },
@@ -30936,8 +30936,8 @@ Message: ${transactionMessage}.
        * Generate a transaction that creates a new Vote account.
        */
       static createAccount(params) {
-        const transaction = new Transaction2();
-        transaction.add(SystemProgram5.createAccount({
+        const transaction = new Transaction3();
+        transaction.add(SystemProgram6.createAccount({
           fromPubkey: params.fromPubkey,
           newAccountPubkey: params.votePubkey,
           lamports: params.lamports,
@@ -30978,7 +30978,7 @@ Message: ${transactionMessage}.
           isSigner: true,
           isWritable: false
         }];
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys,
           programId: this.programId,
           data
@@ -31019,7 +31019,7 @@ Message: ${transactionMessage}.
           isSigner: true,
           isWritable: false
         }];
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys,
           programId: this.programId,
           data
@@ -31052,7 +31052,7 @@ Message: ${transactionMessage}.
           isSigner: true,
           isWritable: false
         }];
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys,
           programId: this.programId,
           data
@@ -31096,16 +31096,16 @@ Message: ${transactionMessage}.
           isSigner: true,
           isWritable: false
         }];
-        return new Transaction2().add({
+        return new Transaction3().add({
           keys,
           programId: this.programId,
           data
         });
       }
     };
-    VoteProgram.programId = new PublicKey13("Vote111111111111111111111111111111111111111");
+    VoteProgram.programId = new PublicKey14("Vote111111111111111111111111111111111111111");
     VoteProgram.space = 3762;
-    var VALIDATOR_INFO_KEY = new PublicKey13("Va1idator1nfo111111111111111111111111111111");
+    var VALIDATOR_INFO_KEY = new PublicKey14("Va1idator1nfo111111111111111111111111111111");
     var InfoString = superstruct.type({
       name: superstruct.string(),
       website: superstruct.optional(superstruct.string()),
@@ -31139,7 +31139,7 @@ Message: ${transactionMessage}.
         if (configKeyCount !== 2) return null;
         const configKeys = [];
         for (let i = 0; i < 2; i++) {
-          const publicKey3 = new PublicKey13(guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH));
+          const publicKey3 = new PublicKey14(guardedSplice(byteArray, 0, PUBLIC_KEY_LENGTH));
           const isSigner = guardedShift(byteArray) === 1;
           configKeys.push({
             publicKey: publicKey3,
@@ -31157,7 +31157,7 @@ Message: ${transactionMessage}.
         return null;
       }
     };
-    var VOTE_PROGRAM_ID = new PublicKey13("Vote111111111111111111111111111111111111111");
+    var VOTE_PROGRAM_ID = new PublicKey14("Vote111111111111111111111111111111111111111");
     var VoteAccountLayout = BufferLayout__namespace.struct([
       publicKey2("nodePubkey"),
       publicKey2("authorizedWithdrawer"),
@@ -31214,8 +31214,8 @@ Message: ${transactionMessage}.
           rootSlot = null;
         }
         return new _VoteAccount({
-          nodePubkey: new PublicKey13(va.nodePubkey),
-          authorizedWithdrawer: new PublicKey13(va.authorizedWithdrawer),
+          nodePubkey: new PublicKey14(va.nodePubkey),
+          authorizedWithdrawer: new PublicKey14(va.authorizedWithdrawer),
           commission: va.commission,
           votes: va.votes,
           rootSlot,
@@ -31232,7 +31232,7 @@ Message: ${transactionMessage}.
     }) {
       return {
         epoch,
-        authorizedVoter: new PublicKey13(authorizedVoter)
+        authorizedVoter: new PublicKey14(authorizedVoter)
       };
     }
     function parsePriorVoters({
@@ -31241,7 +31241,7 @@ Message: ${transactionMessage}.
       targetEpoch
     }) {
       return {
-        authorizedPubkey: new PublicKey13(authorizedPubkey),
+        authorizedPubkey: new PublicKey14(authorizedPubkey),
         epochOfLastAuthorizedSwitch,
         targetEpoch
       };
@@ -31330,7 +31330,7 @@ Message: ${transactionMessage}.
     exports2.Enum = Enum;
     exports2.EpochSchedule = EpochSchedule;
     exports2.FeeCalculatorLayout = FeeCalculatorLayout;
-    exports2.Keypair = Keypair2;
+    exports2.Keypair = Keypair3;
     exports2.LAMPORTS_PER_SOL = LAMPORTS_PER_SOL;
     exports2.LOOKUP_TABLE_INSTRUCTION_LAYOUTS = LOOKUP_TABLE_INSTRUCTION_LAYOUTS;
     exports2.Loader = Loader;
@@ -31343,7 +31343,7 @@ Message: ${transactionMessage}.
     exports2.NonceAccount = NonceAccount;
     exports2.PACKET_DATA_SIZE = PACKET_DATA_SIZE;
     exports2.PUBLIC_KEY_LENGTH = PUBLIC_KEY_LENGTH;
-    exports2.PublicKey = PublicKey13;
+    exports2.PublicKey = PublicKey14;
     exports2.SIGNATURE_LENGTH_IN_BYTES = SIGNATURE_LENGTH_IN_BYTES;
     exports2.SOLANA_SCHEMA = SOLANA_SCHEMA;
     exports2.STAKE_CONFIG_ID = STAKE_CONFIG_ID;
@@ -31367,8 +31367,8 @@ Message: ${transactionMessage}.
     exports2.StakeProgram = StakeProgram;
     exports2.Struct = Struct;
     exports2.SystemInstruction = SystemInstruction;
-    exports2.SystemProgram = SystemProgram5;
-    exports2.Transaction = Transaction2;
+    exports2.SystemProgram = SystemProgram6;
+    exports2.Transaction = Transaction3;
     exports2.TransactionExpiredBlockheightExceededError = TransactionExpiredBlockheightExceededError;
     exports2.TransactionExpiredNonceInvalidError = TransactionExpiredNonceInvalidError;
     exports2.TransactionExpiredTimeoutError = TransactionExpiredTimeoutError;
@@ -88180,7 +88180,7 @@ function solveLadder(req) {
   const chosen = selectRungs(usable, req.protect, req.spot, req.maxRungs);
   if (chosen.length === 0) {
     throw new LadderError(
-      req.protect === "rise" ? "No live ladder rungs at or above today's price." : "No live ladder rungs at or below today's price."
+      req.protect === "rise" ? "No live ladder rungs at or above today's price: this ladder has no strikes on the side a price rise needs. Try another expiry or the other direction." : "No live ladder rungs at or below today's price: this ladder has no strikes on the side a price fall needs. Try another expiry or the other direction."
     );
   }
   let fraction;
@@ -88800,8 +88800,8 @@ var UNDERLYING_LABEL = {
 };
 
 // ../../packages/engine/src/desk/positions.ts
-async function loadPositions(conn2, wallet2) {
-  const groups = await loadLadders(conn2, { recentSecs: 7 * 86400 });
+async function loadPositions(conn2, wallet2, loaded) {
+  const groups = loaded ?? await loadLadders(conn2, { recentSecs: 7 * 86400 });
   const markets = groups.flatMap((g) => g.markets).filter((m) => m.funded || m.state.resolved);
   const atas = markets.flatMap((m) => [
     getAssociatedTokenAddressSync(m.state.yesMint, wallet2, true),
@@ -97750,6 +97750,101 @@ function buildServer(ctx) {
   return server;
 }
 
+// src/drip.ts
+var import_web315 = __toESM(require_index_cjs());
+function loadDripConfig(env = process.env) {
+  const raw = env.DRIP_KEY?.trim();
+  return {
+    enabled: env.DRIP_ENABLED === "1" && !!raw,
+    key: raw ? import_web315.Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw))) : null,
+    lamports: Number(env.DRIP_LAMPORTS ?? 5e7),
+    dailyMax: Number(env.DRIP_DAILY_MAX ?? 20),
+    floorLamports: Number(env.DRIP_FLOOR_LAMPORTS ?? 2e8)
+  };
+}
+function dripDecision(f, c) {
+  if (!f.enabled)
+    return { ok: false, reason: "disabled", message: "The SOL drip is not switched on." };
+  if (f.walletLamports > 0 || f.walletHasHistory)
+    return {
+      ok: false,
+      reason: "not_new",
+      message: "The drip is only for brand-new wallets that have never held anything."
+    };
+  if (f.sentToday >= c.dailyMax)
+    return {
+      ok: false,
+      reason: "daily_cap",
+      message: "Today's drip budget is used up. Use faucet.solana.com, or try again tomorrow."
+    };
+  if (f.dripBalance - c.lamports < c.floorLamports)
+    return {
+      ok: false,
+      reason: "floor",
+      message: "The drip wallet is at its reserve floor. Use faucet.solana.com."
+    };
+  return { ok: true };
+}
+async function dripHandler(req, res, conn2, cfg, send2) {
+  if (req.method !== "POST") {
+    send2(res, 405, { error: "use_post" });
+    return;
+  }
+  const raw = req.body?.wallet;
+  let wallet2;
+  try {
+    wallet2 = new import_web315.PublicKey(String(raw));
+  } catch {
+    send2(res, 400, { ok: false, reason: "bad_wallet", message: "That is not a Solana address." });
+    return;
+  }
+  if (!cfg.enabled || !cfg.key) {
+    send2(
+      res,
+      200,
+      dripDecision(
+        {
+          enabled: false,
+          walletLamports: 0,
+          walletHasHistory: false,
+          dripBalance: 0,
+          sentToday: 0
+        },
+        cfg
+      )
+    );
+    return;
+  }
+  const since = Math.floor(Date.now() / 1e3) - 86400;
+  const [walletLamports, history, dripBalance, mine] = await Promise.all([
+    conn2.getBalance(wallet2),
+    conn2.getSignaturesForAddress(wallet2, { limit: 1 }),
+    conn2.getBalance(cfg.key.publicKey),
+    conn2.getSignaturesForAddress(cfg.key.publicKey, { limit: 200 })
+  ]);
+  const sentToday = mine.filter((s) => (s.blockTime ?? 0) > since && !s.err).length;
+  const d = dripDecision(
+    { enabled: true, walletLamports, walletHasHistory: history.length > 0, dripBalance, sentToday },
+    cfg
+  );
+  if (!d.ok) {
+    send2(res, 200, d);
+    return;
+  }
+  const tx = new import_web315.Transaction().add(
+    import_web315.SystemProgram.transfer({
+      fromPubkey: cfg.key.publicKey,
+      toPubkey: wallet2,
+      lamports: cfg.lamports
+    })
+  );
+  tx.feePayer = cfg.key.publicKey;
+  tx.recentBlockhash = (await conn2.getLatestBlockhash()).blockhash;
+  tx.sign(cfg.key);
+  const signature = await conn2.sendRawTransaction(tx.serialize());
+  send2(res, 200, { ok: true, signature, sol: cfg.lamports / 1e9 });
+}
+
 // src/rpc.ts
 var ALLOWED = /* @__PURE__ */ new Set([
   "getLatestBlockhash",
@@ -97940,6 +98035,7 @@ function makeHandler(route) {
           network: "solana-devnet",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           payments: cfg.feePayer ? "enabled" : "not configured",
+          drip: loadDripConfig().enabled ? "enabled" : "off",
           priceMockUsdc: Number(cfg.priceRaw) / 1e6,
           payTo: cfg.payTo.toBase58(),
           feePayer: cfg.feePayer?.publicKey.toBase58() ?? null,
@@ -97954,6 +98050,10 @@ function makeHandler(route) {
             "compare_with_perp"
           ]
         });
+        return;
+      }
+      if (route === "drip") {
+        await dripHandler(req, res, conn2, loadDripConfig(), send);
         return;
       }
       if (route === "rpc") {

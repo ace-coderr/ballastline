@@ -50,6 +50,7 @@ import {
   type PurchaseResult,
   type SizeInput,
 } from "../lib/hedge";
+import { SolHelper } from "../components/SolHelper";
 import { useAsync, useNow, usePolling } from "../lib/hooks";
 import { nextPlanned, plannedMessage, usePlanned } from "../lib/schedule";
 import { loadLadders, type LadderGroup } from "../lib/ladders";
@@ -881,13 +882,9 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
               {faucetMsg}
             </Notice>
           )}
-          {lowSol && (
-            <Notice tone="warning" title="You need a little devnet SOL for fees (about 0.05).">
-              Get some free at{" "}
-              <a href={CONFIG.solFaucet} target="_blank" rel="noreferrer">
-                faucet.solana.com
-              </a>{" "}
-              (choose Devnet).
+          {lowSol && wallet.publicKey && (
+            <Notice tone="warning" title="You need a little devnet SOL for fees.">
+              <SolHelper address={wallet.publicKey.toBase58()} />
             </Notice>
           )}
           <Notice tone="info">

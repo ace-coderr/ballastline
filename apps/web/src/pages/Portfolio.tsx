@@ -23,7 +23,7 @@ import {
   fmtUsd,
 } from "../lib/format";
 import { useAsync, usePolling } from "../lib/hooks";
-import { strikeOf, UNDERLYING_LABEL } from "../lib/ladders";
+import { loadLadders, strikeOf, UNDERLYING_LABEL } from "../lib/ladders";
 import {
   buildReports,
   claimAll,
@@ -52,9 +52,14 @@ export function Portfolio() {
   const key = wallet.publicKey?.toBase58() ?? "";
   const data = useAsync(async () => {
     if (!wallet.publicKey) return null;
-    const positions = await loadPositions(getConnection(), wallet.publicKey);
+    // Read the ladders once. Reports need every market a receipt refers to, including ones whose
+    // tickets are gone after a claim, so the lookup is by market and not by what is still held.
+    const groups = await loadLadders(getConnection(), { recentSecs: 30 * 86_400 });
+    const positions = await loadPositions(getConnection(), wallet.publicKey, groups);
     const receipts = listReceipts(wallet.publicKey.toBase58());
-    const byMarket = new Map(positions.map((p) => [p.market.rules.pmMarket.toBase58(), p.market]));
+    const byMarket = new Map(
+      groups.flatMap((g) => g.markets).map((m) => [m.rules.pmMarket.toBase58(), m]),
+    );
     // Receipts can refer to markets no longer in the recent window; the report needs only known ones.
     const reports = await buildReports(getConnection(), receipts, byMarket);
     return { positions, reports };
