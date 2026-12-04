@@ -81,6 +81,8 @@ Scripts use keys from `~/.ballastline/keys` (or `BALLASTLINE_KEYS`); nothing sec
 | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Phoenix prices, funding and candles; Pyth oracle prices; pm-AMM trading; the settler program; settlement evidence | All money (mock USDC); the network (devnet) | Factory key; 2-of-3 resolvers (all held by the team in this demo); settler upgrade key; pm-AMM (unaudited); the proposer's attestation, bounded by disputes |
 
+A first-time visitor needs about 0.05 devnet SOL for fees; the app links the public faucet and has a capped one-click drip that is off unless the project turns it on.
+
 Known limits, found by running it, are in [AUDIT.md](AUDIT.md). The short version: pools are thin, so large hedges show a price impact; liquidity providers earn no fees on pm-AMM; the demo dispute window is 120 seconds; Phantom and Solflare are wired but untested.
 
 ## Open-source dependencies

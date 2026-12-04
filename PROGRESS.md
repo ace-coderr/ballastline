@@ -246,3 +246,9 @@ Live demo ladder on devnet: WTI, 9 rungs, expires 2026-12-02T20:34:22Z (Phoenix-
 1. Found live: a purchase failed at transaction 2 of 3 on a public-RPC 429. Added the `/api/rpc` proxy (allow-list, rate limit, CORS), a resilient fetch with backoff and fallback, a shared rate-limited Phoenix client, and partial-purchase resume (`resumeStatus`, `finishPurchase`). Proven live on the Pages site with a simulated mid-way failure ($7.96 then $6.80 = $14.76, the quoted maximum) and a straight 3-transaction purchase ($15.46).
 2. Hedge Builder warnings collapsed into one What-to-know panel; the 1:1 unit conversion line is dropped.
 3. Dark reskin through the tokens: near-black page with starfield and grain, rounded cards, gradient pill buttons, coral toggles, Inter Tight, wallet pill with address and Devnet tag, real footer. New Home with a ballast-weight hero, live stats, perp and settlement cards from real data, candle chart, FAQ.
+
+## Session log: walkthrough, page review, SOL helper (2026-12-04)
+
+1. Long-dated SOL ladder (strikes 55 to 75, $100 each, ends 17 Dec 12:02Z) with a chained settlement watcher to 17 Dec 14:00Z; the cron has its own concurrency group so it cannot cancel the chain.
+2. Fresh-wallet walkthrough on the live Pages site, recorded in docs/lifecycle.md: faucet, buy, portfolio, settlement, claim ($2.57), effectiveness report. Found and fixed: first-click wallet connect (W8), stale balances (W9), no-strikes wording (W10), report stuck on unsettled after a claim (W13), 375px overflow (W14).
+3. Devnet SOL helper (copy address, public faucet link) and an optional capped drip, built and tested but off.

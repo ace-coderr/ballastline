@@ -57,4 +57,4 @@ Judging runs until 15 December. Ladders expire; when none is live every page and
 
 ## Honest limits
 
-Mock USDC and devnet only. Pools are thin, so large hedges show a high price impact. Liquidity providers earn no fees on pm-AMM. The settler's resolvers, factory key and upgrade key are held by the team and disclosed. Prices are attested by the proposer and checked by disputes, not by the chain. Phantom and Solflare are wired but we only tested the in-app test wallet. Not independently audited. See [AUDIT.md](AUDIT.md).
+Mock USDC and devnet only. Pools are thin, so large hedges show a high price impact. Liquidity providers earn no fees on pm-AMM. The settler's resolvers, factory key and upgrade key are held by the team and disclosed. Prices are attested by the proposer and checked by disputes, not by the chain. A first-time visitor needs a little devnet SOL for fees (the Buy panel links the public faucet and offers a copy-address button). Phantom and Solflare are wired but we only tested the in-app test wallet. Not independently audited. See [AUDIT.md](AUDIT.md).
