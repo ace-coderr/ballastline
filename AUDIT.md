@@ -108,7 +108,15 @@ Run on the live GitHub Pages site with a browser that had never seen the app.
 - **W9, stale balances.** The faucet added 1,000 mock USDC but the page kept showing 0, and a SOL transfer did not show up until a reload. Balances are now re-read every 12 seconds while the tab is visible and again 4 and 10 seconds after a faucet call.
 - **W10.** On a ladder with strikes only on one side of the price (a 35-minute ladder is narrow) asking for the other direction showed "Something went wrong. No live ladder rungs at or above today's price." It is now a plain notice that says this ladder cannot build that hedge and what to try.
 - **W11, open.** pm-AMM's faucet gives mock USDC but its SOL drip is switched off, so a new visitor needs devnet SOL (about 0.05) from an external faucet, which can require a sign-in. The Buy panel says exactly this and links it. We funded the walkthrough wallet ourselves.
+- **W13.** After the claim the report stayed on "Not settled yet": the claim burns the tickets and the report only looked up markets among tickets still held. It now looks markets up among all ladders of the last 30 days. Verified on the deployed site (settled, 2 of 5 tickets paid, result with and without the hedge). Reports for receipts older than 30 days would still show as unsettled.
+- **W14.** One long link-button on the Perp lens pushed the page 47 pixels wider than a 375px screen. Buttons now wrap their label.
 - **O3, settlement watcher chain.** GitHub keeps one pending run per concurrency group, and a newer pending run cancels the older. The 5-minute cron shared the watchers' group, so a cron tick could cancel the next link of a chained watcher. The cron now has its own group.
+
+### New-visitor devnet SOL (W11, X1)
+
+A "Get devnet SOL" helper now appears in the wallet panel and in the Buy panel whenever the wallet has under about 0.05 SOL: one line on why it is needed, a button that opens faucet.solana.com, and a Copy-address button. The same helper offers a one-click drip when the capped drip is switched on.
+
+The drip (`POST /api/drip`) is built and tested (6 policy tests) but **off**: it needs `DRIP_ENABLED=1` and a `DRIP_KEY` in the Vercel environment. Design: a dedicated wallet with a small fixed budget, never the deployer; 0.05 SOL per wallet, once, enforced from chain state (the wallet must hold nothing and have no history); at most 20 drips in any 24 hours, counted from the drip wallet's own transactions; it stops when its balance would fall below a reserve floor; plus a per-IP limit. No database is involved.
 
 ## Agent API (MCP and x402)
 
