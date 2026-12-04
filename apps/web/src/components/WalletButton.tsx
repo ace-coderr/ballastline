@@ -22,13 +22,18 @@ export function WalletButton() {
   const [faucetBusy, setFaucetBusy] = useState(false);
   const bal = useBalances();
 
-  // After choosing a wallet, connect as soon as the adapter is selected.
+  // After choosing a wallet, connect once the adapter is selected. The provider attaches its
+  // listeners to a newly selected adapter in an effect that runs after this component's effects,
+  // so connecting in the same commit lets the adapter announce itself to nobody (the first click
+  // on a fresh browser selected the wallet but never connected). Connect one tick later.
   useEffect(() => {
     if (!pending || !wallet || connected || connecting) return;
     setPending(false);
-    connect()
-      .then(() => setOpen(false))
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    setTimeout(() => {
+      connect()
+        .then(() => setOpen(false))
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    }, 0);
   }, [pending, wallet, connected, connecting, connect]);
 
   if (!connected || !publicKey) {
