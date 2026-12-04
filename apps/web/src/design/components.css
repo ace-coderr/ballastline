@@ -237,6 +237,9 @@
   .stats-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .stats-strip > :last-child {
+    grid-column: 1 / -1;
+  }
 }
 .stat-panel {
   padding: var(--space-4);
