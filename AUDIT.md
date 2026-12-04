@@ -107,16 +107,34 @@ Run on the live GitHub Pages site with a browser that had never seen the app.
 - **W8, first connect did nothing.** Choosing the Devnet Test Wallet selected it but left the page on "Connect wallet"; a second try worked. Cause: the wallet provider attaches its listeners to a newly selected wallet in an effect that runs after the button's own effect, so connecting in the same commit announced the connection to nobody. Fixed by connecting one tick later; verified on a cleared browser. This affected the first visit of every new user.
 - **W9, stale balances.** The faucet added 1,000 mock USDC but the page kept showing 0, and a SOL transfer did not show up until a reload. Balances are now re-read every 12 seconds while the tab is visible and again 4 and 10 seconds after a faucet call.
 - **W10.** On a ladder with strikes only on one side of the price (a 35-minute ladder is narrow) asking for the other direction showed "Something went wrong. No live ladder rungs at or above today's price." It is now a plain notice that says this ladder cannot build that hedge and what to try.
-- **W11, open.** pm-AMM's faucet gives mock USDC but its SOL drip is switched off, so a new visitor needs devnet SOL (about 0.05) from an external faucet, which can require a sign-in. The Buy panel says exactly this and links it. We funded the walkthrough wallet ourselves.
+- **W11, mitigated.** pm-AMM's faucet gives mock USDC but its SOL drip is switched off, so a new visitor needs devnet SOL (about 0.05) from an external faucet, which can require a sign-in. The Buy panel says exactly this and links it. We funded the walkthrough wallet ourselves.
 - **W13.** After the claim the report stayed on "Not settled yet": the claim burns the tickets and the report only looked up markets among tickets still held. It now looks markets up among all ladders of the last 30 days. Verified on the deployed site (settled, 2 of 5 tickets paid, result with and without the hedge). Reports for receipts older than 30 days would still show as unsettled.
 - **W14.** One long link-button on the Perp lens pushed the page 47 pixels wider than a 375px screen. Buttons now wrap their label.
 - **O3, settlement watcher chain.** GitHub keeps one pending run per concurrency group, and a newer pending run cancels the older. The 5-minute cron shared the watchers' group, so a cron tick could cancel the next link of a chained watcher. The cron now has its own group.
 
 ### New-visitor devnet SOL (W11, X1)
 
-A "Get devnet SOL" helper now appears in the wallet panel and in the Buy panel whenever the wallet has under about 0.05 SOL: one line on why it is needed, a button that opens faucet.solana.com, and a Copy-address button. The same helper offers a one-click drip when the capped drip is switched on.
+A "Get devnet SOL" helper appears in the wallet panel and the Buy panel whenever the wallet has under about 0.05 SOL: one line on why it is needed, a Copy-address button, and a link to faucet.solana.com as the fallback. When the capped drip is on and the wallet is eligible it also shows **Get 0.05 devnet SOL**. States: eligible (button), sent (confirmation, balance refreshes), already used ("this wallet has held devnet SOL before"), daily budget used up, pot empty, and unreachable. All of them keep the public-faucet link.
 
-The drip (`POST /api/drip`) is built and tested (6 policy tests) but **off**: it needs `DRIP_ENABLED=1` and a `DRIP_KEY` in the Vercel environment. Design: a dedicated wallet with a small fixed budget, never the deployer; 0.05 SOL per wallet, once, enforced from chain state (the wallet must hold nothing and have no history); at most 20 drips in any 24 hours, counted from the drip wallet's own transactions; it stops when its balance would fall below a reserve floor; plus a per-IP limit. No database is involved.
+**Drip policy (`POST /api/drip`).** A dedicated wallet (`S9arpM1meS1dq73V2wvFNBLU2tGdkSeTC61cvavJkJr`), never the deployer, funded once with 1.0 SOL from the deployer (the deployer stays above a 2.0 SOL floor, which keeps the 1.1 SOL upgrade buffer safe). Its key lives in the Vercel environment only.
+
+| Limit      | Value                                      | How it is enforced                                                                               |
+| ---------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Per wallet | 0.05 SOL, once                             | The wallet must hold 0 lamports and have no transaction history; read from chain, so no database |
+| Per day    | 20 drips in 24 hours                       | Counted from the drip wallet's own successful transactions in the last 24 hours                  |
+| Reserve    | Stops when less than 0.2 SOL would be left | Balance check before every drip                                                                  |
+| Per IP     | 6 requests a minute                        | Best-effort, per serverless instance                                                             |
+
+**Worst case.** The daily cap allows at most 20 x 0.05 = 1.0 SOL a day, and the reserve floor means the wallet can never pay out more than 0.8 SOL (16 drips) before it stops. So the most the drip can ever cost without a refill is **1.0 SOL of devnet SOL** (the wallet's whole budget); the deployer is never exposed.
+
+**Abuse we considered.**
+
+- Someone scripting fresh wallets can use up the 16 drips in minutes. The harm is a temporary loss of the free drip; the faucet link remains. We accept this.
+- Sending 1 lamport to someone else's address makes it "not new", so it can no longer drip. That wallet can still use the public faucet.
+- Two simultaneous requests for the same brand-new wallet can both pass the "not new" check before the first lands, paying twice (0.05 SOL extra). It is bounded by the daily cap.
+- The check cannot tell a human from a script; there is no sign-in by design.
+
+**Status.** Built and tested (6 policy tests); the drip stays off until `DRIP_ENABLED=1` and `DRIP_KEY` are set in Vercel.
 
 ## Agent API (MCP and x402)
 
