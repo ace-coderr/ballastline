@@ -1,6 +1,6 @@
 # Ballastline self-audit
 
-Written 3 December 2026 by the builders, against commit `a1e3670` and the live devnet deployment. This is **not** an independent audit. It lists what we checked, what we found, what we fixed, and what is still open or only accepted. Findings we found by running the system are marked with how we found them.
+Written 3 December 2026 by the builders, against commit `c7036db` and the live devnet deployment. This is **not** an independent audit. It lists what we checked, what we found, what we fixed, and what is still open or only accepted. Findings we found by running the system are marked with how we found them.
 
 Everything is devnet and mock USDC. No finding here involves real funds.
 
@@ -71,7 +71,7 @@ Other things about pm-AMM we depend on and cannot change: the program is unaudit
 
 - **E1.** The float model of a swap quote was up to 1.0% more generous than the chain. The plan now uses the exact on-chain simulation and spends proportionally more to hit the target payout. On the first browser purchase the premium paid matched the quote to the micro-dollar.
 - **E2.** Rungs under about 5% chance often cannot be bought at useful size. The solver skips them; a failed quote is dropped with a note instead of showing a guess.
-- **E3.** `packTransactions` is compute-aware (two swaps per transaction, 1.4M units for a first liquidity deposit).
+- **E3.** `packTransactions` is compute-aware. A swap's compute need is now measured by the same simulation that prices it (see E6) instead of assumed; shallow pools still fit two swaps per transaction, deep ones one. A first liquidity deposit needs about 1.3M units.
 - **E4.** `PhoenixClient` now retries twice on network blips and 5xx/429. Found when a factory run died on "fetch failed" with a perfectly healthy API (our development machine's DNS lookup failed intermittently).
 - **E5.** "Fuel" is hedged with WTI crude. Diesel is not crude; the default ratio of 1.0 is an assumption and the basis-risk note appears on the profiler, the builder and in the MCP output. A different ratio can be entered.
 
@@ -135,6 +135,27 @@ A "Get devnet SOL" helper appears in the wallet panel and the Buy panel whenever
 - The check cannot tell a human from a script; there is no sign-in by design.
 
 **Status.** Built and tested (6 policy tests); the drip stays off until `DRIP_ENABLED=1` and `DRIP_KEY` are set in Vercel.
+
+### Fresh empty wallet, end to end on the live site (2026-12-06)
+
+Browser with cleared storage, `https://ace-coderr.github.io/ballastline/`, wallet `34CcFukia4LZqbBJK7mtk2J4GcZL9erKqfg1F7MDXTtC`, no SOL and no USDC.
+
+| Step        | Result                                                                                                                                                                                                                                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connect     | The first click on the Devnet Test Wallet connected (the W8 fix holds).                                                                                                                                                                                                                                                         |
+| Helper      | The Buy panel showed "You need a little devnet SOL" with **Get 0.05 devnet SOL**, the faucet link and Copy address.                                                                                                                                                                                                             |
+| Drip        | One click: "Sent 0.05 devnet SOL." The wallet held 0.050 SOL ten seconds later without a reload. The drip wallet went from 1.000000 to 0.949995 SOL (0.05 sent plus a 5,000-lamport fee).                                                                                                                                       |
+| Faucet USDC | "Added 1000 mock USDC."; the balance on screen updated by itself within 10 seconds (the W9 fix holds).                                                                                                                                                                                                                          |
+| Buy         | On the centred long-dated ladder: protection against a fall for 5 SOL, two transactions (`5zrB79kgJXy5pYbVSVCu2nvYrNnqyikxCcMDoCbpuHQNGKuWiX37s6TtnVtkcFqf4auaKcUoNuPfY4pqZzYGWqPn`, `2uhzYXfZs8HHRpzg1gNMxobvW7LQZTgtsnBRRb2MfmZuX8nfkQUqMBNjAARCSyume762XMykaNWNDqkj3zuypz7Q`). Paid **$13.41**, equal to the quoted maximum. |
+| Portfolio   | Two open tickets of 24.99 each, marked to market ($14.91), receipt saved, effectiveness report pending.                                                                                                                                                                                                                         |
+| Second drip | The same wallet asked again: `{"ok":false,"reason":"not_new"}`, nothing sent. A malformed address returns `bad_wallet`.                                                                                                                                                                                                         |
+
+**Defects this run found, all fixed and re-run.**
+
+- **E6, compute budget (high).** The first buy attempt failed with "Simulation failed" and the page offered "Finish my purchase" with 0 of 2 tickets bought and $0 paid (the resume safety net did its job). Reproducing the transaction showed the swap running out of compute: a swap on the deep, long-dated pools measured 704k and 749k units, while the packer budgeted 650k per swap. The plan now records the units each ticket's own pricing simulation used (plus 6%) and packs transactions by that number; the agent API's `build_hedge_tx` uses the same code. The earlier shallow-pool measurement (about 620k) had hidden this.
+- **W15, default ladder.** SOL had fallen about 11% since the first long-dated ladder was created, so its strikes (55 to 75) sat far above the price and a fall hedge on it was one near-worthless ticket. The builder now defaults to the ladder whose strikes the pools price nearest 50%, and the person can still pick another expiry. A fresh ladder centred on the new price (50 to 70, ends 17 Dec 18:03Z) was created.
+- **W16.** That bad plan showed "$0.00 maximum cost" with an enabled Buy button. Buy is now disabled, with an explanation, when a plan costs nothing or has no tickets.
+- **O4, Vercel and the evidence branch.** The `evidence` branch has no `apps/api` directory, which is the Vercel project's root directory, so every evidence push made an errored preview deployment. The branch now carries a `vercel.json` (at the root and in `apps/api`) with `git.deploymentEnabled: false` and `ignoreCommand: "exit 0"`, and the publish script writes it on every snapshot. The first push to the branch after this produced no Vercel deployment at all (no status on the commit), while the same push before it had produced a failed one; the next real snapshot, at the 17 December settlement, will confirm it again. Main still builds (`Vercel success` on every main commit since).
 
 ## Agent API (MCP and x402)
 

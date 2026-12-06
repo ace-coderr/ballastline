@@ -15,7 +15,7 @@
 1. The visitor's exposure is converted to market units with a live Phoenix mark (`profileExposure`).
 2. `loadLadders` reads market rules from the settler program and pool state from pm-AMM (two `getProgramAccounts`-style reads, then batched `getMultipleAccounts`).
 3. `solveLadder` chooses up to five tickets that approximate the exposure as a staircase, skipping strikes under 5% chance. `planHedge` replaces each estimate with a simulated on-chain swap, and `sizeForImpactLimit` finds the largest order under the price-impact limit if the order is large.
-4. `buildPurchaseTransactions` packs the swaps into v0 transactions by compute budget (about 620k units per swap, so two per transaction). The buyer's wallet signs.
+4. `buildPurchaseTransactions` packs the swaps into v0 transactions by compute budget (each swap's compute need is measured by its pricing simulation: about 620k units on shallow pools, 700k to 750k on deep long-dated ones, so one or two swaps per transaction). The buyer's wallet signs.
 5. After expiry the settle bot reads two independent sources, writes an evidence file with each price, its timestamp and whether it counted, and calls `propose` with the evidence hash and a bond. After the dispute window it calls `finalize`; a dispute, a disagreement or a stale source routes to `escalate_resolve` (2 of 3 resolvers).
 6. Winners call pm-AMM `claim_winnings` (Portfolio page).
 
