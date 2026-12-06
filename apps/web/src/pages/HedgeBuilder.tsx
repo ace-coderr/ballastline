@@ -631,6 +631,8 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
   // A badly oversized order must be acknowledged: the extra cost is real and easy to miss.
   const [ack, setAck] = useState(false);
   const needsAck = hp.plan.maxImpact > IMPACT_CONFIRM;
+  // A plan that costs nothing or has no tickets means the ladder sits too far from the price.
+  const buyable = hp.plan.maxCostRaw > 0n && hp.plan.tickets.length > 0;
 
   function complete(res: PurchaseResult) {
     if (!wallet.publicKey) return;
@@ -887,6 +889,13 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
               <SolHelper address={wallet.publicKey.toBase58()} />
             </Notice>
           )}
+          {!buyable && (
+            <Notice tone="warning" title="This hedge cannot be bought as priced.">
+              The plan costs nothing or has no tickets, which means this ladder sits too far from
+              today's price to protect you. Choose another expiry, or come back when a ladder
+              centred on the current price is live.
+            </Notice>
+          )}
           <Notice tone="info">
             Make sure your wallet is set to <strong>Devnet</strong>. You will be asked to approve{" "}
             {hp.plan.tickets.length > 2 ? "a few transactions" : "one or two transactions"} at once.
@@ -907,7 +916,11 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
           )}
           {error && <Notice tone="danger">{error}</Notice>}
           <div className="row">
-            <Button busy={busy} disabled={lowUsdc || lowSol || (needsAck && !ack)} onClick={buy}>
+            <Button
+              busy={busy}
+              disabled={lowUsdc || lowSol || !buyable || (needsAck && !ack)}
+              onClick={buy}
+            >
               Buy protection for up to {fmtRawUsd(need)}
             </Button>
             {busy && <span className="muted small">{status}</span>}

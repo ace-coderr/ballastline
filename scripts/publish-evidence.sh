@@ -23,6 +23,19 @@ else
 fi
 cp "${files[@]}" "$workdir"/
 cd "$workdir"
+# This branch holds data only. The Vercel project's root directory is apps/api, which does not
+# exist here, so every push used to produce an errored preview deployment. A vercel.json at the
+# project's root directory that disables git deployments (and skips the build as a second line of
+# defence) makes Vercel ignore pushes to this branch.
+mkdir -p apps/api
+cat > apps/api/vercel.json <<'JSON'
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false },
+  "ignoreCommand": "exit 0"
+}
+JSON
+cp apps/api/vercel.json vercel.json
 git add -A
 if git diff --cached --quiet; then
   echo "Evidence branch already up to date."
