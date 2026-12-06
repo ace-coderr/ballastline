@@ -88080,7 +88080,11 @@ async function simulateBuyQuote(connection, market, side, amountInRaw, quoter) {
       const data = sim.value.accounts?.[0]?.data;
       if (!data) continue;
       const post = Buffer.from(data[0], "base64").readBigUInt64LE(64);
-      return { tokensOutRaw: post - pre, logs: sim.value.logs ?? [] };
+      return {
+        tokensOutRaw: post - pre,
+        logs: sim.value.logs ?? [],
+        unitsConsumed: sim.value.unitsConsumed ?? 0
+      };
     } catch (e) {
       lastProblem = e instanceof Error ? e.message : String(e);
     }
@@ -88850,6 +88854,8 @@ async function loadPositions(conn2, wallet2, loaded) {
 var HedgeError = class extends Error {
 };
 var SLIPPAGE_BPS = 300;
+var FALLBACK_SWAP_UNITS = 9e5;
+var unitsWithMargin = (consumed) => consumed > 0 ? Math.min(13e5, Math.ceil(consumed * 1.06)) : FALLBACK_SWAP_UNITS;
 async function planHedge(conn2, input2) {
   const spec = ASSETS[input2.asset];
   const spot = await new PhoenixClient().markPrice(spec.phoenixSymbol);
@@ -88896,6 +88902,7 @@ async function planHedge(conn2, input2) {
   }
   const byId = new Map(funded.map((m) => [m.rules.pmMarket.toBase58(), m]));
   const refined = [];
+  const computeUnits = {};
   const notes = [];
   let exact = true;
   for (const t of plan2.tickets) {
@@ -88907,6 +88914,7 @@ async function planHedge(conn2, input2) {
         cost = cost * t.payoffRaw / sim.tokensOutRaw + 1n;
         sim = await simulateBuyQuote(conn2, m.state, t.side, cost, input2.quoter);
       }
+      computeUnits[t.marketId] = unitsWithMargin(sim.unitsConsumed);
       refined.push({
         ...t,
         costRaw: cost,
@@ -88915,6 +88923,7 @@ async function planHedge(conn2, input2) {
       });
     } catch {
       exact = false;
+      computeUnits[t.marketId] = FALLBACK_SWAP_UNITS;
       notes.push(
         `Strike ${t.strike}: exact on-chain pricing was not available, so this line is an estimate.`
       );
@@ -88943,6 +88952,7 @@ async function planHedge(conn2, input2) {
     pricedAt: (/* @__PURE__ */ new Date()).toISOString(),
     group: input2.group,
     protect,
+    computeUnits,
     suggestion
   };
 }
@@ -88963,7 +88973,12 @@ async function buildOrderTransactions(conn2, buyer, orders, blockhash) {
     ]);
   }
   const hash2 = blockhash ?? (await conn2.getLatestBlockhash()).blockhash;
-  return packTransactions({ payer: buyer, blockhash: hash2, groups });
+  return packTransactions({
+    payer: buyer,
+    blockhash: hash2,
+    groups,
+    groupUnits: orders.map((o) => o.computeUnits ?? FALLBACK_SWAP_UNITS)
+  });
 }
 async function buildPurchaseTransactions(conn2, buyer, hp) {
   const byId = new Map(hp.group.markets.map((m) => [m.rules.pmMarket.toBase58(), m]));
@@ -88974,7 +88989,8 @@ async function buildPurchaseTransactions(conn2, buyer, hp) {
       market: byId.get(t.marketId).state,
       side: t.side,
       costRaw: t.costRaw,
-      minOutputRaw: t.minOutputRaw
+      minOutputRaw: t.minOutputRaw,
+      computeUnits: hp.computeUnits[t.marketId]
     }))
   );
 }

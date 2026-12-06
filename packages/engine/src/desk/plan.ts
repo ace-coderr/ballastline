@@ -63,6 +63,12 @@ export interface HedgePlan {
   group: LadderGroup;
   protect: "rise" | "fall";
   /**
+   * Compute units each ticket's swap needs (market id -> units), measured by the same simulation
+   * that priced it. A swap on a deep, long-dated pool costs 700k to 750k units, more than the
+   * 650k we once assumed, so the budget is measured, not guessed.
+   */
+  computeUnits: Record<string, number>;
+  /**
    * Set when the order is large for the pools: the largest share of the full exposure that
    * stays under the impact limit. fraction 0 means even a small order is too big for these pools.
    */
@@ -72,6 +78,12 @@ export interface HedgePlan {
 export class HedgeError extends Error {}
 
 export const SLIPPAGE_BPS = 300;
+
+/** Used when a ticket could not be simulated: the largest swap we have measured, plus room. */
+const FALLBACK_SWAP_UNITS = 900_000;
+/** A measured swap plus 6% for the small change in price between pricing and sending. */
+const unitsWithMargin = (consumed: number) =>
+  consumed > 0 ? Math.min(1_300_000, Math.ceil(consumed * 1.06)) : FALLBACK_SWAP_UNITS;
 
 export async function planHedge(conn: Connection, input: HedgeInput): Promise<HedgePlan> {
   const spec = ASSETS[input.asset];
@@ -126,6 +138,7 @@ export async function planHedge(conn: Connection, input: HedgeInput): Promise<He
   // Replace model numbers with exact on-chain quotes where possible.
   const byId = new Map(funded.map((m) => [m.rules.pmMarket.toBase58(), m]));
   const refined: Ticket[] = [];
+  const computeUnits: Record<string, number> = {};
   const notes: string[] = [];
   let exact = true;
   for (const t of plan.tickets) {
@@ -138,6 +151,7 @@ export async function planHedge(conn: Connection, input: HedgeInput): Promise<He
         cost = (cost * t.payoffRaw) / sim.tokensOutRaw + 1n;
         sim = await simulateBuyQuote(conn, m.state, t.side, cost, input.quoter);
       }
+      computeUnits[t.marketId] = unitsWithMargin(sim.unitsConsumed);
       refined.push({
         ...t,
         costRaw: cost,
@@ -146,6 +160,7 @@ export async function planHedge(conn: Connection, input: HedgeInput): Promise<He
       });
     } catch {
       exact = false;
+      computeUnits[t.marketId] = FALLBACK_SWAP_UNITS;
       notes.push(
         `Strike ${t.strike}: exact on-chain pricing was not available, so this line is an estimate.`,
       );
@@ -177,6 +192,7 @@ export async function planHedge(conn: Connection, input: HedgeInput): Promise<He
     pricedAt: new Date().toISOString(),
     group: input.group,
     protect,
+    computeUnits,
     suggestion,
   };
 }
@@ -196,6 +212,8 @@ export interface TicketOrder {
   side: "yes" | "no";
   costRaw: bigint;
   minOutputRaw: bigint;
+  /** Compute units this swap needs. Defaults to the packer's own estimate. */
+  computeUnits?: number | undefined;
 }
 
 /**
@@ -224,7 +242,12 @@ export async function buildOrderTransactions(
     ]);
   }
   const hash = blockhash ?? (await conn.getLatestBlockhash()).blockhash;
-  return packTransactions({ payer: buyer, blockhash: hash, groups });
+  return packTransactions({
+    payer: buyer,
+    blockhash: hash,
+    groups,
+    groupUnits: orders.map((o) => o.computeUnits ?? FALLBACK_SWAP_UNITS),
+  });
 }
 
 /** The unsigned purchase for a plan. The caller (a wallet, or an agent signer) signs and sends. */
@@ -242,6 +265,7 @@ export async function buildPurchaseTransactions(
       side: t.side,
       costRaw: t.costRaw,
       minOutputRaw: t.minOutputRaw,
+      computeUnits: hp.computeUnits[t.marketId],
     })),
   );
 }

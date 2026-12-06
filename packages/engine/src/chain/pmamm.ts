@@ -273,7 +273,7 @@ export async function simulateBuyQuote(
   side: TicketSide,
   amountInRaw: bigint,
   quoter: PublicKey,
-): Promise<{ tokensOutRaw: bigint; logs: string[] }> {
+): Promise<{ tokensOutRaw: bigint; logs: string[]; unitsConsumed: number }> {
   const outMint = side === "yes" ? market.yesMint : market.noMint;
   const outAta = getAssociatedTokenAddressSync(outMint, quoter, true);
   const pre = await tokenBalance(connection, outAta);
@@ -308,7 +308,11 @@ export async function simulateBuyQuote(
       const data = sim.value.accounts?.[0]?.data as unknown as [string, string] | undefined;
       if (!data) continue;
       const post = Buffer.from(data[0], "base64").readBigUInt64LE(64);
-      return { tokensOutRaw: post - pre, logs: sim.value.logs ?? [] };
+      return {
+        tokensOutRaw: post - pre,
+        logs: sim.value.logs ?? [],
+        unitsConsumed: sim.value.unitsConsumed ?? 0,
+      };
     } catch (e) {
       lastProblem = e instanceof Error ? e.message : String(e);
     }

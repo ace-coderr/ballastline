@@ -185,6 +185,7 @@ export async function purchaseHedge(
       costRaw: t.costRaw.toString(),
       minOutputRaw: t.minOutputRaw.toString(),
       payoffRaw: t.payoffRaw.toString(),
+      computeUnits: hp.computeUnits[t.marketId],
       preBalanceRaw: pre[i]!.toString(),
     })),
     signatures: [],
@@ -195,6 +196,7 @@ export async function purchaseHedge(
     side: t.side,
     costRaw: t.costRaw,
     minOutputRaw: t.minOutputRaw,
+    computeUnits: hp.computeUnits[t.marketId],
   }));
   const txs = await buildOrderTransactions(conn, buyer, orders);
   onProgress?.(
@@ -283,6 +285,7 @@ export async function finishPurchase(
         side: m.ticket.side,
         costRaw: BigInt(m.ticket.costRaw),
         minOutputRaw: BigInt(m.ticket.minOutputRaw),
+        computeUnits: m.ticket.computeUnits,
       };
     });
     const usdc = await usdcBalanceOf(conn, buyer);

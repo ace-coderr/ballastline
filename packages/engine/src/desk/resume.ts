@@ -18,6 +18,8 @@ export interface IntentTicket {
   minOutputRaw: string;
   /** Tokens the quote promised (payout in raw USDC). */
   payoffRaw: string;
+  /** Compute units this ticket's swap was measured to need (so a resume packs it the same way). */
+  computeUnits?: number | undefined;
   /** The wallet's balance of this ticket's token before the purchase started. */
   preBalanceRaw: string;
 }

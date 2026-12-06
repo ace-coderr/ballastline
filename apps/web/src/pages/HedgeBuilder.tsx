@@ -127,7 +127,13 @@ export function HedgeBuilder() {
     () => liveGroups.filter((g) => g.underlying === asset),
     [liveGroups, asset],
   );
-  const group = groups.find((g) => g.key === groupKey) ?? groups[0];
+  // Default to the ladder whose strikes are best centred on the market price: one whose middle
+  // strike the pool prices nearest 50%. An older ladder drifts off-centre when the price moves.
+  const centred = (g: LadderGroup) =>
+    Math.min(...g.markets.filter((m) => m.funded).map((m) => Math.abs(m.yesPrice - 0.5)));
+  const group =
+    groups.find((g) => g.key === groupKey) ??
+    [...groups].sort((a, b) => centred(a) - centred(b) || a.expiryTs - b.expiryTs)[0];
 
   const setAsset = (a: Asset) => {
     userPicked.current = true;
