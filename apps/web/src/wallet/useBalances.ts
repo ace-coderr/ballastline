@@ -68,6 +68,8 @@ export function useBalances(): Balances {
 export interface FaucetOutcome {
   ok: boolean;
   message: string;
+  /** The official faucet refused for a rate limit or its daily cap (HTTP 429). */
+  rateLimited?: boolean;
 }
 
 /** One request to the official pm-AMM devnet faucet (1,000 mock USDC per wallet per hour). */
@@ -92,6 +94,7 @@ export async function requestMockUsdc(wallet: string): Promise<FaucetOutcome> {
     }
     return {
       ok: false,
+      rateLimited: res.status === 429,
       message:
         res.status === 429
           ? `The faucet is rate limited: ${body.error ?? "try again later"}`

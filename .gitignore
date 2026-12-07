@@ -18,6 +18,9 @@ id.json
 keypairs/
 secrets/
 
+# one-off operator scripts (run once by hand, never committed)
+scripts/src/tmp-*
+
 # editor / OS
 .DS_Store
 Thumbs.db

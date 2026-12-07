@@ -45,7 +45,7 @@ Not covered: a formal verification, a third-party review, mainnet behaviour, loa
 | O1  | Ops     | GitHub's cron did not fire for hours                                                                                                                              | High     | Fixed (watchers)         |
 | O2  | Ops     | Mock USDC and devnet SOL are scarce                                                                                                                               | Medium   | Open, budgeted           |
 | W17 | Web     | The Devnet Test Wallet did not reconnect after a page reload                                                                                                      | Low      | Fixed                    |
-| O5  | Ops     | The pm-AMM mock-USDC faucet has a global daily cap; when it is hit, new visitors get no USDC                                                                      | Medium   | Open, disclosed          |
+| O5  | Ops     | The pm-AMM mock-USDC faucet has a global daily cap; when it is hit, new visitors get no USDC                                                                      | Medium   | Mitigated ($25 fallback) |
 | G1  | Markets | Pyth's gold push feed updated about hourly overnight; a stale Pyth price at expiry means the gold ladder settles through the resolvers instead of auto-finalising | Medium   | Accepted, mitigated      |
 
 ## Settler program
@@ -137,7 +137,22 @@ A "Get devnet SOL" helper appears in the wallet panel and the Buy panel whenever
 - Two simultaneous requests for the same brand-new wallet can both pass the "not new" check before the first lands, paying twice (0.05 SOL extra). It is bounded by the daily cap.
 - The check cannot tell a human from a script; there is no sign-in by design.
 
-**Status.** Built and tested (6 policy tests); the drip stays off until `DRIP_ENABLED=1` and `DRIP_KEY` are set in Vercel.
+**Status.** Built and tested (6 policy tests); the drip stays off until `DRIP_ENABLED=1` and `DRIP_KEY` are set in Vercel. The per-IP limit of 6 requests a minute was documented here before the code had it (the drip shared the 120-a-minute bucket of the free reads); both drips now have their own 6-a-minute bucket.
+
+### New-visitor mock USDC when the official faucet is capped (O5, X2)
+
+The official pm-AMM faucet stays the primary way to get mock USDC. When it refuses with its rate limit or daily cap (HTTP 429, "the faucet hit its daily cap"), the wallet panel and the Buy panel add **Get mock USDC**, served by `POST /api/usdc-drip`. States: sent ("Sent 25 mock USDC", balance refreshes), already used, today's budget used up, pot empty, and unreachable.
+
+**Where the money comes from.** The pot is $300 of mock USDC moved once from the liquidity wallet into the existing drip wallet (`S9arpM1m…`), whose key is already in the Vercel environment. The liquidity wallet's own key stays out of Vercel because it controls the ladders' pool positions; nothing in the pools is touched.
+
+| Limit      | Value                                          | How it is enforced                                                                                                                                                         |
+| ---------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Per wallet | $25, once                                      | The wallet must hold no mock USDC and its USDC account must have no transaction history (a purchase, a faucet grant or an earlier drip all leave history); read from chain |
+| Per day    | 10 drips in 24 hours                           | Counted from the drip wallet's transactions in the last 24 hours that carry the `ballastline:usdc-drip` memo (the SOL drip's count skips them)                             |
+| Reserve    | The pot never goes below $50                   | Balance check before every drip; it also stops if the drip wallet has under 0.01 SOL for the token-account rent                                                            |
+| Per IP     | 6 requests a minute (shared with the SOL drip) | Best-effort, per serverless instance                                                                                                                                       |
+
+**Worst case.** $300 pot minus the $50 reserve: at most **$250 of mock USDC** (10 grants) before it stops, plus about 0.002 SOL of token-account rent per grant (about 0.02 SOL in total) from the drip wallet. A refill is a deliberate manual step. The same abuse notes as the SOL drip apply: scripted fresh wallets can empty it in a day, and two simultaneous requests for one wallet can both pass, bounded by the daily cap. 9 policy tests, including one that drains a $300 pot and checks that exactly $250 goes out.
 
 ### Fresh empty wallet, end to end on the live site (2026-12-06)
 
@@ -186,7 +201,7 @@ Markets: WTI `4ypJscj8…`, `ABnfpnei…`, `E78vTKLV…`, `7Eq3jV4R…`, `B59pxv
 **Test buys on the live site** with a fresh Devnet Test Wallet (`gvZt33ozgRtNp2B6mkVqcX8vu2AGmkDxf6EhBzUAxnZ`): the drip sent 0.05 SOL; the pm-AMM faucet refused ("daily cap, try again in 12 h", O5), so the wallet was given 60 mock USDC from the liquidity wallet. Fuel (200 litres, against a rise): $2.66 paid, equal to the quoted maximum, 3 tickets. Copper (31% of 100 kg, the size the page suggested to keep impact under 15%): $5.68 paid, equal to the maximum (`7NX2Esip…`, `3hJh6xSG…`). Gold (the suggested share of 50 g, against a fall): $10.36 paid, equal to the maximum (`3TkusArE…`, `79CBZVu1…`). Home showed the live ladder count rise from 4 to 5, and the Hedge Builder chose each asset's ladder (for SOL, the better-centred of the two).
 
 - **W17.** After a reload the Devnet Test Wallet showed "Connect wallet" again, so every page load needed a new click. The provider now reconnects that wallet on load (its key is in the browser, so no popup); Phantom and Solflare still connect only on a click.
-- **O5.** The official pm-AMM faucet has a global daily cap. When it is reached, the Buy panel shows the faucet's own message ("try again in 12 h"); a visitor then has to wait. Nothing in this project can raise that cap.
+- **O5.** The official pm-AMM faucet has a global daily cap. When it is reached, the Buy panel shows the faucet's own message ("try again in 12 h"); a visitor then had to wait. Nothing in this project can raise that cap; a capped $25 fallback now covers brand-new wallets (see "New-visitor mock USDC" above).
 - **G1.** At 06:51Z Pyth's gold price was 51 minutes old; it next updated at 07:00:40Z, about hourly in the Asian session. If Pyth has not updated within 5 minutes of the 15:02Z expiry (a US-session time, when it usually updates more often), the gold markets cannot auto-finalise and the 2-of-3 resolver set settles them, as designed. Copper and WTI do not depend on Pyth.
 - The planned-launch list (`config/schedule.json`) is now empty, and an empty list means "nothing planned" (it used to fall back to a built-in copy with old dates).
 

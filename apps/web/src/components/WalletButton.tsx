@@ -5,6 +5,7 @@ import { fmtNum, shortAddr } from "../lib/format";
 import { TestWalletName } from "../wallet/burner";
 import { requestMockUsdc, useBalances } from "../wallet/useBalances";
 import { SolHelper } from "./SolHelper";
+import { UsdcFallback } from "./UsdcFallback";
 import { Button, Notice } from "./ui";
 
 const INSTALL: Record<string, string> = {
@@ -165,7 +166,10 @@ export function WalletButton() {
               Get 1,000 mock USDC
             </Button>
             {faucetMsg && (
-              <Notice tone={faucetMsg.ok ? "success" : "warning"}>{faucetMsg.message}</Notice>
+              <Notice tone={faucetMsg.ok ? "success" : "warning"}>
+                {faucetMsg.message}
+                {faucetMsg.rateLimited && <UsdcFallback address={publicKey.toBase58()} />}
+              </Notice>
             )}
             <Button
               small

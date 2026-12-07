@@ -51,6 +51,7 @@ import {
   type SizeInput,
 } from "../lib/hedge";
 import { SolHelper } from "../components/SolHelper";
+import { UsdcFallback } from "../components/UsdcFallback";
 import { useAsync, useNow, usePolling } from "../lib/hooks";
 import { nextPlanned, plannedMessage, usePlanned } from "../lib/schedule";
 import { loadLadders, type LadderGroup } from "../lib/ladders";
@@ -624,6 +625,7 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
   } | null>(null);
   const [faucetBusy, setFaucetBusy] = useState(false);
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null);
+  const [faucetCapped, setFaucetCapped] = useState(false);
 
   const walletKey = wallet.publicKey?.toBase58() ?? null;
   useEffect(() => {
@@ -882,12 +884,16 @@ function BuyPanel({ hp }: { hp: HedgePlan }) {
                   setFaucetBusy(true);
                   const r = await requestMockUsdc(wallet.publicKey!.toBase58());
                   setFaucetMsg(r.message);
+                  setFaucetCapped(r.rateLimited === true);
                   setFaucetBusy(false);
                 }}
               >
                 Get 1,000 mock USDC
               </Button>{" "}
               {faucetMsg}
+              {faucetCapped && wallet.publicKey && (
+                <UsdcFallback address={wallet.publicKey.toBase58()} />
+              )}
             </Notice>
           )}
           {lowSol && wallet.publicKey && (

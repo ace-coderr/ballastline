@@ -110,7 +110,10 @@ export async function dripHandler(
     conn.getBalance(cfg.key.publicKey),
     conn.getSignaturesForAddress(cfg.key.publicKey, { limit: 200 }),
   ]);
-  const sentToday = mine.filter((s) => (s.blockTime ?? 0) > since && !s.err).length;
+  // The same wallet also pays the mock-USDC fallback; those transactions carry their own memo.
+  const sentToday = mine.filter(
+    (s) => (s.blockTime ?? 0) > since && !s.err && !(s.memo ?? "").includes("usdc-drip"),
+  ).length;
   const d = dripDecision(
     { enabled: true, walletLamports, walletHasHistory: history.length > 0, dripBalance, sentToday },
     cfg,

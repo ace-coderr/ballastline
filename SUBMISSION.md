@@ -13,7 +13,7 @@ A capped-loss hedging desk: describe a real-world price exposure and get a ladde
 | App                       | https://ace-coderr.github.io/ballastline/                      |
 | Agent API / MCP           | https://ballastline-api.vercel.app/mcp (health: `/api/health`) |
 | Code                      | https://github.com/ace-coderr/ballastline (MIT)                |
-| Demo video                | _(add link before submitting)_                                 |
+| Demo video                | **TBD** (link to be added)                                     |
 | Self-audit                | [AUDIT.md](AUDIT.md)                                           |
 | Recorded devnet lifecycle | [docs/lifecycle.md](docs/lifecycle.md)                         |
 
@@ -67,4 +67,4 @@ A chained settlement watcher (`settle.yml`) runs until 17 December 14:00Z and se
 
 ## Honest limits
 
-Mock USDC and devnet only. Pools are thin, so large hedges show a high price impact. Liquidity providers earn no fees on pm-AMM. The settler's resolvers, factory key and upgrade key are held by the team and disclosed. Prices are attested by the proposer and checked by disputes, not by the chain. A first-time visitor needs a little devnet SOL for fees (the Buy panel links the public faucet, offers a copy-address button and a capped one-click drip for brand-new wallets). Phantom and Solflare are wired but we only tested the in-app test wallet. The official mock-USDC faucet has a global daily cap; when it is reached, a new visitor has to wait for it to reset. Not independently audited. See [AUDIT.md](AUDIT.md).
+Mock USDC and devnet only. Pools are thin, so large hedges show a high price impact. Liquidity providers earn no fees on pm-AMM. The settler's resolvers, factory key and upgrade key are held by the team and disclosed. Prices are attested by the proposer and checked by disputes, not by the chain. A first-time visitor needs a little devnet SOL for fees (the Buy panel links the public faucet, offers a copy-address button and a capped one-click drip for brand-new wallets). Phantom and Solflare are wired but we only tested the in-app test wallet. The official mock-USDC faucet has a global daily cap; when it is reached, a brand-new wallet can get $25 once from a capped project pot ($250 at most in total), and otherwise has to wait for the faucet to reset. Not independently audited. See [AUDIT.md](AUDIT.md).
