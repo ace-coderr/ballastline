@@ -53,8 +53,18 @@ Fallbacks if something is slow: Portfolio and Court work from recorded devnet tr
 
 ## Ladder note for judges
 
-Judging runs until 15 December. Ladders expire; when none is live every page and tool says "no live ladder right now" instead of failing. Long-dated ladders for SOL, gold, oil and copper are created on 6 December and expire after 15 December (the factory and watcher are in `.github/workflows`). If none is live when you look, run the **factory** workflow or open `docs/lifecycle.md` for the recorded run.
+Judging runs until 15 December. These ladders are live on devnet (5 strikes each, about $100 of liquidity per strike):
+
+| Ladder | Strikes                | Ends (UTC)   | Settles on                                 |
+| ------ | ---------------------- | ------------ | ------------------------------------------ |
+| Gold   | 3600 to 4000, step 100 | 15 Dec 15:02 | Phoenix mark and Pyth                      |
+| WTI    | 80 to 90, step 2.5     | 15 Dec 15:02 | Phoenix mark and index (weaker, one venue) |
+| Copper | 5.2 to 6.0, step 0.2   | 15 Dec 15:02 | Phoenix mark and index (weaker, one venue) |
+| SOL    | 55 to 75, step 5       | 17 Dec 12:02 | Phoenix mark and Pyth                      |
+| SOL    | 50 to 70, step 5       | 17 Dec 18:03 | Phoenix mark and Pyth                      |
+
+A chained settlement watcher (`settle.yml`) runs until 17 December 14:00Z and settles each market at expiry. When no ladder is live, every page and tool says so instead of failing; `docs/lifecycle.md` has a recorded run from creation to claim.
 
 ## Honest limits
 
-Mock USDC and devnet only. Pools are thin, so large hedges show a high price impact. Liquidity providers earn no fees on pm-AMM. The settler's resolvers, factory key and upgrade key are held by the team and disclosed. Prices are attested by the proposer and checked by disputes, not by the chain. A first-time visitor needs a little devnet SOL for fees (the Buy panel links the public faucet, offers a copy-address button and a capped one-click drip for brand-new wallets). Phantom and Solflare are wired but we only tested the in-app test wallet. Not independently audited. See [AUDIT.md](AUDIT.md).
+Mock USDC and devnet only. Pools are thin, so large hedges show a high price impact. Liquidity providers earn no fees on pm-AMM. The settler's resolvers, factory key and upgrade key are held by the team and disclosed. Prices are attested by the proposer and checked by disputes, not by the chain. A first-time visitor needs a little devnet SOL for fees (the Buy panel links the public faucet, offers a copy-address button and a capped one-click drip for brand-new wallets). Phantom and Solflare are wired but we only tested the in-app test wallet. The official mock-USDC faucet has a global daily cap; when it is reached, a new visitor has to wait for it to reset. Not independently audited. See [AUDIT.md](AUDIT.md).

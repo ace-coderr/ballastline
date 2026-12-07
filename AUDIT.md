@@ -18,32 +18,35 @@ Not covered: a formal verification, a third-party review, mainnet behaviour, loa
 
 ## Summary
 
-| #   | Area    | Finding                                                                                         | Severity | Status                   |
-| --- | ------- | ----------------------------------------------------------------------------------------------- | -------- | ------------------------ |
-| P1  | pm-AMM  | `withdraw_liquidity` is refused after a market resolves; our recycling stopped recovering money | High     | Fixed (found by running) |
-| S1  | Settler | A stale price could finalise a market                                                           | High     | Fixed                    |
-| S2  | Settler | Bond is a flat $1 whatever the market holds                                                     | Medium   | Open (demo parameter)    |
-| S3  | Settler | Prices and their freshness are attested by the proposer, not checked on chain                   | Medium   | Accepted, mitigated      |
-| S4  | Settler | Resolvers (2 of 3) and the upgrade key are all controlled by the team                           | Medium   | Accepted, disclosed      |
-| S5  | Settler | Demo dispute window is 120 seconds                                                              | Low      | Open (demo parameter)    |
-| S6  | Settler | A stalled escalation leaves a market unresolved for 7 days, then bonds refund but it stays open | Low      | Accepted                 |
-| S7  | Settler | Settlements from before the freshness flag cannot be decoded by current clients                 | Low      | Accepted (devnet only)   |
-| E1  | Engine  | Float quote model was 0.4 to 1.0% more generous than the chain                                  | Medium   | Fixed                    |
-| E2  | Engine  | Rungs under about 5% chance fail on chain (`InsufficientVault`)                                 | Medium   | Fixed                    |
-| E3  | Engine  | One swap uses about 620k compute units; naive packing failed                                    | Medium   | Fixed                    |
-| E4  | Engine  | A single dropped Phoenix request aborted a whole factory run                                    | Medium   | Fixed (found by running) |
-| E5  | Engine  | Diesel hedged with WTI crude assumes a 1.0 hedge ratio                                          | Medium   | Disclosed in the UI      |
-| M1  | Markets | Thin pools: a large hedge moves the price a lot                                                 | High     | Mitigated, depth open    |
-| W1  | Web     | Public RPC rate limits broke the page                                                           | Medium   | Fixed                    |
-| W2  | Web     | The page failed instead of saying no ladder was live                                            | Medium   | Fixed                    |
-| W3  | Web     | Phantom and Solflare not tested                                                                 | Medium   | Open                     |
-| W4  | Web     | The in-app test wallet keeps its key in browser storage                                         | Low      | Accepted (test only)     |
-| A1  | API     | Payment taken only after the paid work succeeds                                                 | n/a      | By design, tested        |
-| A2  | API     | Fee payer could be drained by a crafted payment transaction                                     | High     | Prevented, 15 tests      |
-| A3  | API     | One payment could buy two answers by racing two instances                                       | Low      | Accepted                 |
-| A4  | API     | Rate limiting is per instance, not global                                                       | Low      | Accepted                 |
-| O1  | Ops     | GitHub's cron did not fire for hours                                                            | High     | Fixed (watchers)         |
-| O2  | Ops     | Mock USDC and devnet SOL are scarce                                                             | Medium   | Open, budgeted           |
+| #   | Area    | Finding                                                                                                                                                           | Severity | Status                   |
+| --- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------ |
+| P1  | pm-AMM  | `withdraw_liquidity` is refused after a market resolves; our recycling stopped recovering money                                                                   | High     | Fixed (found by running) |
+| S1  | Settler | A stale price could finalise a market                                                                                                                             | High     | Fixed                    |
+| S2  | Settler | Bond is a flat $1 whatever the market holds                                                                                                                       | Medium   | Open (demo parameter)    |
+| S3  | Settler | Prices and their freshness are attested by the proposer, not checked on chain                                                                                     | Medium   | Accepted, mitigated      |
+| S4  | Settler | Resolvers (2 of 3) and the upgrade key are all controlled by the team                                                                                             | Medium   | Accepted, disclosed      |
+| S5  | Settler | Demo dispute window is 120 seconds                                                                                                                                | Low      | Open (demo parameter)    |
+| S6  | Settler | A stalled escalation leaves a market unresolved for 7 days, then bonds refund but it stays open                                                                   | Low      | Accepted                 |
+| S7  | Settler | Settlements from before the freshness flag cannot be decoded by current clients                                                                                   | Low      | Accepted (devnet only)   |
+| E1  | Engine  | Float quote model was 0.4 to 1.0% more generous than the chain                                                                                                    | Medium   | Fixed                    |
+| E2  | Engine  | Rungs under about 5% chance fail on chain (`InsufficientVault`)                                                                                                   | Medium   | Fixed                    |
+| E3  | Engine  | One swap uses about 620k compute units; naive packing failed                                                                                                      | Medium   | Fixed                    |
+| E4  | Engine  | A single dropped Phoenix request aborted a whole factory run                                                                                                      | Medium   | Fixed (found by running) |
+| E5  | Engine  | Diesel hedged with WTI crude assumes a 1.0 hedge ratio                                                                                                            | Medium   | Disclosed in the UI      |
+| M1  | Markets | Thin pools: a large hedge moves the price a lot                                                                                                                   | High     | Mitigated, depth open    |
+| W1  | Web     | Public RPC rate limits broke the page                                                                                                                             | Medium   | Fixed                    |
+| W2  | Web     | The page failed instead of saying no ladder was live                                                                                                              | Medium   | Fixed                    |
+| W3  | Web     | Phantom and Solflare not tested                                                                                                                                   | Medium   | Open                     |
+| W4  | Web     | The in-app test wallet keeps its key in browser storage                                                                                                           | Low      | Accepted (test only)     |
+| A1  | API     | Payment taken only after the paid work succeeds                                                                                                                   | n/a      | By design, tested        |
+| A2  | API     | Fee payer could be drained by a crafted payment transaction                                                                                                       | High     | Prevented, 15 tests      |
+| A3  | API     | One payment could buy two answers by racing two instances                                                                                                         | Low      | Accepted                 |
+| A4  | API     | Rate limiting is per instance, not global                                                                                                                         | Low      | Accepted                 |
+| O1  | Ops     | GitHub's cron did not fire for hours                                                                                                                              | High     | Fixed (watchers)         |
+| O2  | Ops     | Mock USDC and devnet SOL are scarce                                                                                                                               | Medium   | Open, budgeted           |
+| W17 | Web     | The Devnet Test Wallet did not reconnect after a page reload                                                                                                      | Low      | Fixed                    |
+| O5  | Ops     | The pm-AMM mock-USDC faucet has a global daily cap; when it is hit, new visitors get no USDC                                                                      | Medium   | Open, disclosed          |
+| G1  | Markets | Pyth's gold push feed updated about hourly overnight; a stale Pyth price at expiry means the gold ladder settles through the resolvers instead of auto-finalising | Medium   | Accepted, mitigated      |
 
 ## Settler program
 
@@ -157,6 +160,36 @@ Browser with cleared storage, `https://ace-coderr.github.io/ballastline/`, walle
 - **W16.** That bad plan showed "$0.00 maximum cost" with an enabled Buy button. Buy is now disabled, with an explanation, when a plan costs nothing or has no tickets.
 - **O4, Vercel and the evidence branch.** The `evidence` branch has no `apps/api` directory, which is the Vercel project's root directory, so every evidence push made an errored preview deployment. The branch now carries a `vercel.json` (at the root and in `apps/api`) with `git.deploymentEnabled: false` and `ignoreCommand: "exit 0"`, and the publish script writes it on every snapshot. The first push to the branch after this produced no Vercel deployment at all (no status on the commit), while the same push before it had produced a failed one; the next real snapshot, at the 17 December settlement, will confirm it again. Main still builds (`Vercel success` on every main commit since).
 
+### Commodity ladder launch, with checks before and after (2026-12-07)
+
+Gold, oil (WTI) and copper ladders were created on Monday 7 December between 06:52Z and 07:03Z, inside the CME session (Sunday 23:00Z to Friday 22:00Z), each with 5 strikes and $100 per strike, expiring Tuesday 15 December about 15:02Z (the factory sets the expiry when it starts; 15:02Z is still more than an hour inside the session). Nothing was created on Sunday, when the commodity markets were closed and the ladders would have been centred on Friday's close.
+
+**Before each ladder: is the live price fresh?** Every source the ladder settles on was read and judged by the same freshness rule the settler uses (Phoenix prices at most 120 seconds old, Pyth at most 300 seconds), the two settlement sources had to agree within the ladder's tolerance, and Phoenix had to report the market open.
+
+| Asset  | Settles on                   | Prices at the check                    | Age                      | Agreement            | Result                  |
+| ------ | ---------------------------- | -------------------------------------- | ------------------------ | -------------------- | ----------------------- |
+| WTI    | Phoenix mark + Phoenix index | 84.13 / 84.23 (06:51:49Z)              | 0 to 1 s                 | 11.9 bps (limit 150) | Pass                    |
+| Copper | Phoenix mark + Phoenix index | 5.5955 / 5.5937 (06:55:00Z)            | 0 s                      | 3.2 bps (limit 150)  | Pass                    |
+| Gold   | Phoenix mark + Pyth          | 3765.4 / 3755.73 (Pyth from 06:00:36Z) | Pyth 3,050 s (limit 300) | 25.7 bps (limit 100) | **Fail: not created**   |
+| Gold   | (retried after Pyth updated) | 3768.7 / 3768.665 (Pyth 07:00:40Z)     | Pyth 89 s                | 0.1 bps (limit 100)  | Pass, created at 07:02Z |
+
+**After each ladder: is it centred?** Required: no rung under 5% chance, and the middle strike within about 3% of the live price.
+
+| Asset  | Live price used | Strikes                      | Chances at creation (price at or above) | Lowest rung | Middle strike vs price |
+| ------ | --------------- | ---------------------------- | --------------------------------------- | ----------- | ---------------------- |
+| WTI    | 84.21           | 80, 82.5, 85, 87.5, 90       | 81.1, 63.8, 43.6, 25.5, 12.7%           | 12.7%       | 85 vs 84.21: +0.94%    |
+| Copper | 5.5957          | 5.2, 5.4, 5.6, 5.8, 6.0      | 89.5, 72.9, 49.5, 27.0, 11.6%           | 11.6%       | 5.6 vs 5.5957: +0.08%  |
+| Gold   | 3766.8          | 3600, 3700, 3800, 3900, 4000 | 82.6, 64.5, 42.8, 23.5, 10.6%           | 10.6%       | 3800 vs 3766.8: +0.88% |
+
+Markets: WTI `4ypJscj8…`, `ABnfpnei…`, `E78vTKLV…`, `7Eq3jV4R…`, `B59pxvBY…`; copper `CgivdbDa…`, `7p6QYPZx…`, `AnQUzjjw…`, `4VaVWC9m…`, `EwYa5gJ6…`; gold `Gbcetmx1…`, `FcGG3xfy…`, `FEmiRsEB…`, `4msAp9p2…`, `E2iws34Y…` (full addresses on the Markets page and from `list_ladders`). WTI and copper settle on the weaker Phoenix-only pair (mark and index come from the same exchange); gold settles on Phoenix and Pyth.
+
+**Test buys on the live site** with a fresh Devnet Test Wallet (`gvZt33ozgRtNp2B6mkVqcX8vu2AGmkDxf6EhBzUAxnZ`): the drip sent 0.05 SOL; the pm-AMM faucet refused ("daily cap, try again in 12 h", O5), so the wallet was given 60 mock USDC from the liquidity wallet. Fuel (200 litres, against a rise): $2.66 paid, equal to the quoted maximum, 3 tickets. Copper (31% of 100 kg, the size the page suggested to keep impact under 15%): $5.68 paid, equal to the maximum (`7NX2Esip…`, `3hJh6xSG…`). Gold (the suggested share of 50 g, against a fall): $10.36 paid, equal to the maximum (`3TkusArE…`, `79CBZVu1…`). Home showed the live ladder count rise from 4 to 5, and the Hedge Builder chose each asset's ladder (for SOL, the better-centred of the two).
+
+- **W17.** After a reload the Devnet Test Wallet showed "Connect wallet" again, so every page load needed a new click. The provider now reconnects that wallet on load (its key is in the browser, so no popup); Phantom and Solflare still connect only on a click.
+- **O5.** The official pm-AMM faucet has a global daily cap. When it is reached, the Buy panel shows the faucet's own message ("try again in 12 h"); a visitor then has to wait. Nothing in this project can raise that cap.
+- **G1.** At 06:51Z Pyth's gold price was 51 minutes old; it next updated at 07:00:40Z, about hourly in the Asian session. If Pyth has not updated within 5 minutes of the 15:02Z expiry (a US-session time, when it usually updates more often), the gold markets cannot auto-finalise and the 2-of-3 resolver set settles them, as designed. Copper and WTI do not depend on Pyth.
+- The planned-launch list (`config/schedule.json`) is now empty, and an empty list means "nothing planned" (it used to fall back to a built-in copy with old dates).
+
 ## Agent API (MCP and x402)
 
 Deployed at `https://ballastline-api.vercel.app` (Vercel functions built from `apps/api`).
@@ -183,4 +216,4 @@ Deployed at `https://ballastline-api.vercel.app` (Vercel functions built from `a
 
 ## Remaining before submission
 
-Long-dated ladders live for the whole judging window (created Sunday 6 December; the app and API already say "no live ladder right now" when none is live); test Phantom and Solflare; scale the bond with market size or document the choice for judges. This file will be updated after the Sunday run.
+Long-dated ladders cover the judging window: gold, WTI and copper end 15 December 15:02Z and two SOL ladders end 17 December, with a chained settlement watcher running until 17 December 14:00Z (pages and tools say "no live ladder right now" if none is live). Still open: test Phantom and Solflare (W3); scale the bond with market size (S2); the faucet cap (O5) is outside our control.

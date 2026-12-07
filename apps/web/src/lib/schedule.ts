@@ -12,11 +12,8 @@ export interface PlannedLadder {
   expiresAt: string;
 }
 
-const FALLBACK: PlannedLadder[] = [
-  { asset: "GOLD", launchAt: "2026-12-07T08:30:00Z", expiresAt: "2026-12-15T15:00:00Z" },
-  { asset: "WTI", launchAt: "2026-12-07T08:40:00Z", expiresAt: "2026-12-15T15:00:00Z" },
-  { asset: "COPPER", launchAt: "2026-12-07T08:50:00Z", expiresAt: "2026-12-15T15:00:00Z" },
-];
+// The repository file is the source of truth; an empty list there means nothing is planned.
+const FALLBACK: PlannedLadder[] = [];
 
 const NAMES: Record<string, string> = {
   GOLD: "Gold",
@@ -29,9 +26,7 @@ let cached: Promise<PlannedLadder[]> | undefined;
 function loadPlanned(): Promise<PlannedLadder[]> {
   cached ??= fetch(`${CONFIG.repoRaw}/config/schedule.json`)
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-    .then((j: { planned?: PlannedLadder[] }) =>
-      Array.isArray(j.planned) && j.planned.length > 0 ? j.planned : FALLBACK,
-    )
+    .then((j: { planned?: PlannedLadder[] }) => (Array.isArray(j.planned) ? j.planned : FALLBACK))
     .catch(() => FALLBACK);
   return cached;
 }
