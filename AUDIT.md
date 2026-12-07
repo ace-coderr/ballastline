@@ -154,6 +154,8 @@ The official pm-AMM faucet stays the primary way to get mock USDC. When it refus
 
 **Worst case.** $300 pot minus the $50 reserve: at most **$250 of mock USDC** (10 grants) before it stops, plus about 0.002 SOL of token-account rent per grant (about 0.02 SOL in total) from the drip wallet. A refill is a deliberate manual step. The same abuse notes as the SOL drip apply: scripted fresh wallets can empty it in a day, and two simultaneous requests for one wallet can both pass, bounded by the daily cap. 9 policy tests, including one that drains a $300 pot and checks that exactly $250 goes out.
 
+**Fresh empty wallet on the live site, 2026-12-07 (commit `d8ed4ba`).** Wallet `5ZaPcB8CwTWCzeXruEvUj2QQrKrqKd2CRymww21nqpZF`, created by the Devnet Test Wallet in a browser with no stored key. SOL drip: 0.05 SOL arrived. Official faucet: "The faucet hit its daily cap, try again in 10 h", and **Get mock USDC** appeared under it. Fallback: "Sent 25 mock USDC"; the balance showed 25 within 10 seconds without a reload. A second request from the same wallet returned `not_new`. Buy: protection against a fall for 3 SOL on the centred SOL ladder, three transactions (`5r2kGks7…`, `2g4yEDU4…`, `LbTd4GGT…`), paid **$17.62**, equal to the quoted maximum. Portfolio, after a full page reload (the wallet reconnected by itself, W17): three open tickets marked to market at $18.16, receipt saved, report pending settlement. Drip wallet afterwards: 0.849 SOL and $275 in the pot.
+
 ### Fresh empty wallet, end to end on the live site (2026-12-06)
 
 Browser with cleared storage, `https://ace-coderr.github.io/ballastline/`, wallet `34CcFukia4LZqbBJK7mtk2J4GcZL9erKqfg1F7MDXTtC`, no SOL and no USDC.
