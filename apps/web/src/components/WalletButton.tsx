@@ -3,7 +3,7 @@ import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { useEffect, useState } from "react";
 import { fmtNum, shortAddr } from "../lib/format";
 import { TestWalletName } from "../wallet/burner";
-import { requestMockUsdc, useBalances } from "../wallet/useBalances";
+import { requestMockUsdc, useBalances, type FaucetOutcome } from "../wallet/useBalances";
 import { SolHelper } from "./SolHelper";
 import { UsdcFallback } from "./UsdcFallback";
 import { Button, Notice } from "./ui";
@@ -19,7 +19,7 @@ export function WalletButton() {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [faucetMsg, setFaucetMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [faucetMsg, setFaucetMsg] = useState<FaucetOutcome | null>(null);
   const [faucetBusy, setFaucetBusy] = useState(false);
   const bal = useBalances();
 
